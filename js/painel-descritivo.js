@@ -377,15 +377,22 @@ function _descBeforeInput(e) {
    (o navegador tende a absorver o subtítulo seguinte como item da lista). */
 function _descTecla(e) {
   if (e.key === 'Tab') { _descTab(e); return; }
+
+  // Campo de valor do orçamento (R$ __ / total) é de UMA linha só:
+  // Enter ali não cria linha nova (era o que gerava as linhas "fantasma").
+  if (e.key === 'Enter' && !e.shiftKey && _emCampoValor()) { e.preventDefault(); return; }
+
+  // Backspace no começo de uma linha: junta com a de cima SEM bagunçar a formatação.
+  if (e.key === 'Backspace' && !e.shiftKey) { _descBackspace(e); return; }
+
   if (e.key !== 'Enter' || e.shiftKey) return;
   const sel = window.getSelection();
   if (!sel || !sel.rangeCount) return;
   let n = sel.anchorNode;
   if (n && n.nodeType === 3) n = n.parentNode;
   const li = n && n.closest ? n.closest('li') : null;
-  if (!li) return;                       // fora de lista → Enter normal
-  const ul = li.closest('ul');
-  if (!ul) return;
+  const ul = li ? li.closest('ul') : null;
+  if (!li || !ul || !_descDoc || !_descDoc.contains(li)) { _enterForaDaLista(e, sel); return; }
 
   e.preventDefault();
   if (!sel.isCollapsed) sel.deleteFromDocument();   // se havia texto selecionado, limpa
@@ -429,6 +436,194 @@ function _cursorNoInicio(el) {
   r.collapse(true);
   sel.removeAllRanges();
   sel.addRange(r);
+}
+
+/* ── Enter / Backspace confiáveis (fora das listas) ───────────────
+   O navegador, ao juntar/quebrar linhas, embrulha o texto em <span>
+   com estilos herdados — é o que "desconfigura" o descritivo. Aqui
+   fazemos a quebra/junção movendo os nós na mão, de forma limpa.
+   Qualquer situação inesperada cai no comportamento padrão. ───────── */
+
+const _DS_LINHA_SEL = 'li,p,h1,h2,h3,h4,h5,h6,.ds-secao-titulo,.ds-sub-titulo,.ds-item';
+
+/* O cursor está dentro de um campo de valor do orçamento (R$ __ / total)? */
+function _emCampoValor() {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount) return false;
+  let n = sel.anchorNode;
+  if (n && n.nodeType === 3) n = n.parentNode;
+  return !!(n && n.closest && n.closest('.ds-editavel'));
+}
+
+/* Acha a "linha" (bloco) que contém o cursor, em qualquer região do documento. */
+function _blocoLinha(node) {
+  let x = (node && node.nodeType === 3) ? node.parentNode : node;
+  if (!x || !_descDoc || !_descDoc.contains(x)) return null;
+  const linha = x.closest ? x.closest(_DS_LINHA_SEL) : null;
+  if (linha && _descDoc.contains(linha)) return linha;
+  // linha "solta" (div/texto) cujo pai é o doc ou um contêiner de seção/coluna
+  let y = x;
+  while (y && y !== _descDoc) {
+    const p = y.parentNode;
+    if (p === _descDoc) return y;
+    if (p && p.classList && (p.classList.contains('ds-secao') || p.classList.contains('ds-subsecao') ||
+        p.classList.contains('ds-desc-col') || p.classList.contains('ds-pgto-col'))) return y;
+    y = p;
+  }
+  return null;
+}
+
+/* O cursor está no comecinho do bloco (nada de texto antes dele)? */
+function _noInicioDoBloco(range, bloco) {
+  try {
+    const r = document.createRange();
+    r.selectNodeContents(bloco);
+    r.setEnd(range.startContainer, range.startOffset);
+    return r.toString().length === 0;
+  } catch (e) { return false; }
+}
+
+/* Remove espaços/BR soltos no fim de um elemento (antes de juntar outra linha nele) */
+function _removerBrFinal(el) {
+  let last = el.lastChild;
+  while (last && last.nodeType === 3 && !last.nodeValue.trim()) { const p = last.previousSibling; el.removeChild(last); last = p; }
+  if (last && last.nodeType === 1 && last.tagName === 'BR') el.removeChild(last);
+}
+
+/* Remove a linha e, em cascata, os invólucros (ul / ds-subsecao / ds-secao) que ficaram vazios */
+function _removerLinhaEWrapperVazio(el) {
+  let p = el.parentNode;
+  if (el.remove) el.remove();
+  while (p && p !== _descDoc) {
+    const temConteudo = (p.textContent && p.textContent.trim()) || (p.querySelector && p.querySelector('img, li, .ds-item'));
+    const ehWrapper = p.tagName === 'UL' || p.tagName === 'OL' ||
+      (p.classList && (p.classList.contains('ds-secao') || p.classList.contains('ds-subsecao')));
+    if (ehWrapper && !temConteudo) { const pp = p.parentNode; p.remove(); p = pp; } else break;
+  }
+}
+
+function _focoFimDe(el) {
+  const sel = window.getSelection();
+  const r = document.createRange();
+  r.selectNodeContents(el); r.collapse(false);
+  sel.removeAllRanges(); sel.addRange(r);
+}
+
+/* Está dentro de uma região estruturada do orçamento (tabela de itens, total,
+   condições, ficha, cabeçalho)? Nessas áreas evitamos fusões que quebram o layout. */
+function _emRegiaoEstruturada(el) {
+  return !!(el && el.closest && el.closest('.ds-bloco-total, .ds-grid-desc, .ds-condicoes, .ds-ficha, .ds-cabecalho'));
+}
+
+/* Enter numa linha do item do orçamento → cria uma nova linha de item limpa */
+function _enterNoItem(itemAntigo) {
+  const novo = document.createElement('div');
+  novo.className = 'ds-item';
+  const label = document.createElement('span');
+  const val = document.createElement('span');
+  val.className = 'ds-editavel ds-ev-val';
+  val.setAttribute('contenteditable', 'true');
+  val.setAttribute('data-placeholder', 'R$ ______');
+  novo.appendChild(label);
+  novo.appendChild(val);
+  itemAntigo.after(novo);
+  _cursorNoInicio(label);
+  _salvarDescritivo();
+}
+
+/* Enter fora de listas: quebra a linha criando um bloco LIMPO (sem estilos herdados).
+   Depois de um título, a nova linha é normal. */
+function _enterForaDaLista(e, sel) {
+  let bloco;
+  try { bloco = _blocoLinha(sel.anchorNode); } catch (_) { return; }   // sem bloco → padrão
+  if (!bloco) return;
+  e.preventDefault();
+  try {
+    const range = sel.getRangeAt(0);
+    if (!sel.isCollapsed) range.deleteContents();
+
+    if (bloco.classList && bloco.classList.contains('ds-item')) { _enterNoItem(bloco); return; }
+
+    // conteúdo que fica DEPOIS do cursor
+    const after = range.cloneRange();
+    after.setStart(range.endContainer, range.endOffset);
+    after.setEnd(bloco, bloco.childNodes.length);
+    const frag = after.extractContents();
+
+    const ehCabecalho = /^H[1-6]$/.test(bloco.tagName) ||
+      (bloco.classList && (bloco.classList.contains('ds-secao-titulo') || bloco.classList.contains('ds-sub-titulo')));
+    let novo;
+    if (ehCabecalho) { novo = document.createElement('div'); }   // depois de título → linha normal
+    else { novo = bloco.cloneNode(false); novo.removeAttribute('style'); }  // mesma tag/classe, sem estilo colado
+
+    if (frag && (frag.textContent.trim() || (frag.querySelector && frag.querySelector('img')))) novo.appendChild(frag);
+    if (!novo.firstChild) novo.appendChild(document.createElement('br'));
+    bloco.after(novo);
+    if (!bloco.textContent.trim() && !(bloco.querySelector && bloco.querySelector('img')) &&
+        !(bloco.querySelector && bloco.querySelector('br'))) {
+      bloco.appendChild(document.createElement('br'));
+    }
+    _cursorNoInicio(novo);
+  } catch (err) { /* nunca trava a digitação */ }
+  _salvarDescritivo();
+}
+
+/* Backspace no começo da linha: junta com a linha de cima mantendo a formatação dela.
+   - Linha em branco em cima → some a de cima e ESTA linha fica (título continua título).
+   - Item de orçamento vazio → some a linha de item inteira.
+   Só junta linhas irmãs (mesmo bloco), para nunca quebrar as seções/colunas. */
+function _descBackspace(e) {
+  const sel = window.getSelection();
+  if (!sel || !sel.rangeCount || !sel.isCollapsed) return;   // há seleção → padrão apaga
+  let bloco;
+  try { bloco = _blocoLinha(sel.anchorNode); } catch (_) { return; }
+  if (!bloco) return;
+  const range = sel.getRangeAt(0);
+  if (!_noInicioDoBloco(range, bloco)) return;               // não está no começo → apaga 1 caractere
+
+  // Item do orçamento: se a linha está vazia, remove a linha inteira
+  if (bloco.classList && bloco.classList.contains('ds-item')) {
+    if (bloco.textContent.trim()) return;                    // item com texto → padrão
+    let prevIt = bloco.previousElementSibling;
+    while (prevIt && prevIt.classList && prevIt.classList.contains('ds-ui')) prevIt = prevIt.previousElementSibling;
+    e.preventDefault();
+    if (!prevIt) return;                                      // é a 1ª linha → não remove (mantém a estrutura)
+    bloco.remove();
+    _focoFimDe(prevIt);
+    _salvarDescritivo();
+    return;
+  }
+
+  // Linha anterior (irmã) do mesmo contêiner
+  let prev = bloco.previousElementSibling;
+  while (prev && prev.classList && prev.classList.contains('ds-ui')) prev = prev.previousElementSibling;
+  if (!prev) { if (_emRegiaoEstruturada(bloco)) e.preventDefault(); return; }  // protege títulos/1ª linha do orçamento
+  const prevEhContainer = prev.tagName === 'UL' || prev.tagName === 'OL' ||
+    (prev.classList && (prev.classList.contains('ds-secao') || prev.classList.contains('ds-subsecao') ||
+     prev.classList.contains('ds-grid-desc') || prev.classList.contains('ds-bloco-total') ||
+     prev.classList.contains('ds-condicoes') || prev.classList.contains('ds-ficha')));
+  if (prevEhContainer) return;                               // não funde linha com bloco estruturado → padrão
+
+  e.preventDefault();
+  try {
+    const prevVazia  = !prev.textContent.trim()  && !(prev.querySelector  && prev.querySelector('img'));
+    const atualVazia = !bloco.textContent.trim() && !(bloco.querySelector && bloco.querySelector('img'));
+    if (prevVazia && !atualVazia) {
+      // some a linha em branco de cima; ESTA linha sobe mantendo o estilo dela
+      _removerLinhaEWrapperVazio(prev);
+      _cursorNoInicio(bloco);
+    } else {
+      _removerBrFinal(prev);
+      const ancora = prev.lastChild;
+      while (bloco.firstChild) prev.appendChild(bloco.firstChild);
+      _removerLinhaEWrapperVazio(bloco);
+      const r = document.createRange();
+      if (ancora) r.setStartAfter(ancora); else r.setStart(prev, 0);
+      r.collapse(true);
+      sel.removeAllRanges(); sel.addRange(r);
+    }
+  } catch (err) { /* nunca trava a digitação */ }
+  _salvarDescritivo();
 }
 
 /* TAB dentro de lista: vira subitem (bolinha, indentado sob o texto do item de cima).
