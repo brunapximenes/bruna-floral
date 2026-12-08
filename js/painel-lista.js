@@ -192,14 +192,53 @@ function fecharAgendaPop() {
   if (p) p.style.display = 'none';
 }
 
-async function novoEvento() {
+/* ── Novo evento: pergunta o nome e o tipo antes de criar ──── */
+function novoEvento() {
+  const nome = document.getElementById('ne-nome');
+  const tipo = document.getElementById('ne-tipo');
+  if (nome) nome.value = '';
+  if (tipo) tipo.value = 'casamento';
+  _neAtualizaDica();
+  const pop = document.getElementById('novo-evento-pop');
+  if (pop) pop.style.display = 'flex';
+  if (nome) setTimeout(() => nome.focus(), 50);
+}
+
+function fecharNovoEvento() {
+  const pop = document.getElementById('novo-evento-pop');
+  if (pop) pop.style.display = 'none';
+}
+
+/* Ajusta o placeholder do nome conforme o tipo (casal, aniversariante…)
+   e lembra para que serve esse nome. */
+function _neAtualizaDica() {
+  const tipo = document.getElementById('ne-tipo');
+  const dica = document.getElementById('ne-dica');
+  const inp  = document.getElementById('ne-nome');
+  if (!tipo) return;
+  const cfg = (typeof CFG_TIPO !== 'undefined' && CFG_TIPO[tipo.value]) ? CFG_TIPO[tipo.value] : null;
+  if (inp) inp.placeholder = cfg ? cfg.nomes : 'Nome do evento';
+  if (dica) dica.textContent = 'Esse nome aparece no topo do evento e nomeia os arquivos gerados — dá para editar depois.';
+}
+
+async function criarNovoEvento() {
+  const nome = (document.getElementById('ne-nome').value || '').trim();
+  const tipo = document.getElementById('ne-tipo').value || 'casamento';
+  if (!nome) { toast('Escreva o nome do evento.', 'erro'); document.getElementById('ne-nome').focus(); return; }
+
+  const btn = document.getElementById('ne-criar');
+  if (btn) { btn.disabled = true; btn.textContent = 'Criando...'; }
+
   const { data, error } = await sb
     .from('events')
-    .insert([{ tipo_evento: 'casamento', status: 'novo', nomes: 'Novo evento' }])
+    .insert([{ tipo_evento: tipo, status: 'novo', nomes: nome }])
     .select()
     .single();
 
+  if (btn) { btn.disabled = false; btn.textContent = 'Criar evento'; }
   if (error) { toast('Erro ao criar evento.', 'erro'); return; }
+
+  fecharNovoEvento();
   await carregarLista();
   abrirEvento(data.id);
 }

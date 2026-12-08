@@ -152,7 +152,30 @@
   font-family: 'Jost', sans-serif; font-size: 13px; padding: 6px;
 }
 .modal-btn-cancelar:hover { color: #555; }
-.evento-header-nome { font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 300; color: #fff; flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+/* Campos dentro de um modal (ex.: novo evento) */
+.modal-campo { text-align: left; margin-bottom: 16px; }
+.modal-campo label { display: block; font-size: 12.5px; color: var(--verde); font-weight: 500; margin-bottom: 6px; }
+.modal-campo input, .modal-campo select {
+  width: 100%; padding: 11px 12px; font-family: 'Jost', sans-serif; font-size: 14px;
+  border: 1px solid var(--borda); border-radius: 9px; background: #fff; color: var(--texto); outline: none;
+}
+.modal-campo input:focus, .modal-campo select:focus { border-color: var(--verde-claro); box-shadow: 0 0 0 3px rgba(107,143,114,.15); }
+.modal-campo .modal-dica { font-size: 11px; color: #9a948b; margin-top: 4px; }
+.modal-btn-ok {
+  width: 100%; padding: 13px; border: none; border-radius: 9px; background: var(--verde); color: #fff;
+  font-family: 'Jost', sans-serif; font-size: 14px; font-weight: 500; cursor: pointer; margin-bottom: 8px;
+}
+.modal-btn-ok:hover { background: #2c4234; }
+.modal-btn-ok:disabled { opacity: .6; cursor: default; }
+.evento-header-nome {
+  font-family: 'Cormorant Garamond', serif; font-size: 22px; font-weight: 300; color: #fff; flex: 1;
+  background: transparent; border: 1px solid transparent; border-radius: 7px;
+  padding: 4px 8px; margin: -4px 0; min-width: 0;
+  font-family: 'Cormorant Garamond', serif; outline: none; transition: border-color .15s, background .15s;
+}
+.evento-header-nome::placeholder { color: rgba(255,255,255,.55); }
+.evento-header-nome:hover { border-color: rgba(255,255,255,.35); }
+.evento-header-nome:focus { border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.1); }
 .status-select { padding: 7px 30px 7px 12px; border: 1px solid rgba(255,255,255,.4); border-radius: 6px; background: transparent; color: #fff; font-family: 'Jost', sans-serif; font-size: 12px; cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23ffffff' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; outline: none; }
 
 /* Abas do evento */
@@ -263,7 +286,8 @@
   <div id="tela-evento">
     <div class="evento-header">
       <button class="btn-voltar-lista" onclick="voltarLista()">← Eventos</button>
-      <div class="evento-header-nome" id="evento-nome-header">—</div>
+      <input class="evento-header-nome" id="evento-nome-header" type="text" placeholder="Nome do evento"
+        title="Clique para editar o nome do evento" onchange="renomearEvento(this.value)">
       <button class="btn-ver-orcamento" id="btn-ver-orcamento" style="display:none" onclick="abrirOrcamentoExterno()">📄 Ver orçamento</button>
       <select class="status-select" id="status-select" onchange="salvarStatus()">
         <option value="novo">Novo</option>
@@ -890,6 +914,31 @@
   </div>
 </div>
 
+<!-- Pop-up de criar um novo evento (pergunta nome + tipo) -->
+<div id="novo-evento-pop" class="modal-overlay" style="display:none" onclick="if(event.target===this)fecharNovoEvento()">
+  <div class="modal-box">
+    <div class="modal-titulo">Novo evento</div>
+    <div class="modal-campo">
+      <label for="ne-tipo">Tipo do evento</label>
+      <select id="ne-tipo" onchange="_neAtualizaDica()">
+        <option value="casamento">Casamento</option>
+        <option value="noivado">Noivado</option>
+        <option value="aniversario">Aniversário</option>
+        <option value="batizado">Batizado</option>
+        <option value="corporativo">Corporativo</option>
+      </select>
+    </div>
+    <div class="modal-campo">
+      <label for="ne-nome">Nome do evento</label>
+      <input id="ne-nome" type="text" placeholder="Nome do casal"
+        onkeydown="if(event.key==='Enter')criarNovoEvento()">
+      <div class="modal-dica" id="ne-dica"></div>
+    </div>
+    <button class="modal-btn-ok" id="ne-criar" onclick="criarNovoEvento()">Criar evento</button>
+    <button class="modal-btn-cancelar" onclick="fecharNovoEvento()">Cancelar</button>
+  </div>
+</div>
+
 <!-- Modal de confirmação de exclusão / arquivamento -->
 <div id="modal-excluir" class="modal-overlay" style="display:none">
   <div class="modal-box">
@@ -916,8 +965,8 @@
 <script src="/js/supabase-client.js"></script>
 <script src="/js/utils.js?v=4"></script>
 <script src="/js/painel-auth.js?v=2"></script>
-<script src="/js/painel-lista.js?v=5"></script>
-<script src="/js/painel-evento.js?v=6"></script>
+<script src="/js/painel-lista.js?v=6"></script>
+<script src="/js/painel-evento.js?v=7"></script>
 <script src="/js/painel-orcamento.js?v=8"></script>
 <script src="/js/painel-interno.js?v=9"></script>
 <script src="/js/painel-pagamento.js?v=4"></script>

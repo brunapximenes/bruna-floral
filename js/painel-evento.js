@@ -51,7 +51,7 @@ async function abrirEvento(id) {
   preencherCampos(data);
   aplicarConfigTipo();
   document.getElementById('status-select').value = data.status || 'novo';
-  document.getElementById('evento-nome-header').textContent = data.nomes || '(sem nome)';
+  document.getElementById('evento-nome-header').value = data.nomes || '';
 
   // Botão "Ver orçamento" — só aparece se o evento tiver um orçamento vinculado
   const btnOrc = document.getElementById('btn-ver-orcamento');
@@ -322,7 +322,7 @@ async function salvarCampo(chave) {
 
     // Atualiza nome no header se for o campo nomes
     if (chave === 'nomes') {
-      document.getElementById('evento-nome-header').textContent = valor || '(sem nome)';
+      document.getElementById('evento-nome-header').value = valor || '';
     }
 
     const { error } = await sb
@@ -337,6 +337,26 @@ async function salvarCampo(chave) {
       toast('Erro ao salvar.', 'erro');
     }
   }, 800);
+}
+
+/* Renomeia o evento direto pelo título do topo (o nome que nomeia os arquivos).
+   Mantém a aba Geral em sincronia. */
+async function renomearEvento(valor) {
+  if (!eventoAtual) return;
+  const nome = (valor || '').trim();
+
+  // Reflete no campo da aba Geral, para não ficar desencontrado
+  const inpGeral = document.getElementById('nomes');
+  if (inpGeral) inpGeral.value = nome;
+
+  const { error } = await sb
+    .from('events')
+    .update({ nomes: nome || null })
+    .eq('id', eventoAtual.id);
+
+  if (error) { toast('Erro ao salvar.', 'erro'); return; }
+  eventoAtual.nomes = nome || null;
+  toast('Nome do evento salvo ✓');
 }
 
 async function salvarCampoMae() {
