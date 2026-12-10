@@ -72,9 +72,11 @@ function _blocoLinkForn(tipo, idx, item) {
   const linkDiv = document.createElement('div');
   linkDiv.className = 'forn-link';
   const link = (item.link || '').replace(/"/g, '&quot;');
+  const temLink = !!(item.link && ('' + item.link).trim());
   linkDiv.innerHTML =
+    '<span class="forn-check' + (temLink ? ' tem' : '') + '" id="chklink-' + tipo + '-' + idx + '" title="Tem link">✓</span>' +
     '<input type="url" class="forn-link-input" placeholder="🔗 Link do pedido (o fornecedor mandou?)" value="' + link + '" ' +
-      'oninput="internoItems[\'' + tipo + '\'][' + idx + '].link=this.value" ' +
+      'oninput="internoItems[\'' + tipo + '\'][' + idx + '].link=this.value;_atualizarCheckLink(\'' + tipo + '\',' + idx + ')" ' +
       'onblur="salvarItemInterno(\'' + tipo + '\',' + idx + ')">' +
     '<button class="forn-link-abrir" onclick="_abrirLinkForn(\'' + tipo + '\',' + idx + ')">abrir</button>';
   wrap.appendChild(linkDiv);
@@ -85,6 +87,7 @@ function _blocoLinkForn(tipo, idx, item) {
   const inputId = 'fornpdf-' + tipo + '-' + idx;
   const temArq = !!(item.arquivo && ('' + item.arquivo).trim());
   let h =
+    '<span class="forn-check' + (temArq ? ' tem' : '') + '" title="Tem PDF">✓</span>' +
     '<input type="file" accept="application/pdf,.pdf" style="display:none" id="' + inputId + '" ' +
       'onchange="_uploadPdfForn(\'' + tipo + '\',' + idx + ',this)">';
   if (temArq) {
@@ -108,6 +111,15 @@ function _abrirLinkForn(tipo, idx) {
   if (!l) { toast('Cole o link do pedido primeiro.', 'erro'); return; }
   if (!/^https?:\/\//i.test(l)) l = 'https://' + l;   // completa se faltar o http
   window.open(l, '_blank');
+}
+
+/* Acende/apaga o ✓ verde do link conforme ela digita ou cola */
+function _atualizarCheckLink(tipo, idx) {
+  const el = document.getElementById('chklink-' + tipo + '-' + idx);
+  if (!el) return;
+  const item = internoItems[tipo] && internoItems[tipo][idx];
+  const tem = !!(item && item.link && ('' + item.link).trim());
+  el.classList.toggle('tem', tem);
 }
 
 /* Sobe o PDF para o Storage (bucket "descritivos", subpasta fornecedores/) */
