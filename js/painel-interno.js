@@ -63,17 +63,44 @@ function renderForn(tipo) {
   });
 }
 
-/* Link do pedido que o fornecedor envia (acesso direto) */
+/* Pedido do fornecedor: link (acesso direto) e/ou PDF anexado */
 function _blocoLinkForn(tipo, idx, item) {
-  const div = document.createElement('div');
-  div.className = 'forn-link';
+  const wrap = document.createElement('div');
+  wrap.className = 'forn-anexos';
+
+  // Linha 1 — link do pedido (quando o fornecedor manda link)
+  const linkDiv = document.createElement('div');
+  linkDiv.className = 'forn-link';
   const link = (item.link || '').replace(/"/g, '&quot;');
-  div.innerHTML =
+  linkDiv.innerHTML =
     '<input type="url" class="forn-link-input" placeholder="🔗 Link do pedido (o fornecedor mandou?)" value="' + link + '" ' +
       'oninput="internoItems[\'' + tipo + '\'][' + idx + '].link=this.value" ' +
       'onblur="salvarItemInterno(\'' + tipo + '\',' + idx + ')">' +
     '<button class="forn-link-abrir" onclick="_abrirLinkForn(\'' + tipo + '\',' + idx + ')">abrir</button>';
-  return div;
+  wrap.appendChild(linkDiv);
+
+  // Linha 2 — PDF do pedido (quando o fornecedor manda arquivo em vez de link)
+  const arqDiv = document.createElement('div');
+  arqDiv.className = 'forn-link';
+  const inputId = 'fornpdf-' + tipo + '-' + idx;
+  const temArq = !!(item.arquivo && ('' + item.arquivo).trim());
+  let h =
+    '<input type="file" accept="application/pdf,.pdf" style="display:none" id="' + inputId + '" ' +
+      'onchange="_uploadPdfForn(\'' + tipo + '\',' + idx + ',this)">';
+  if (temArq) {
+    h +=
+      '<span class="forn-arq-nome" title="PDF do pedido anexado">📄 PDF do pedido anexado</span>' +
+      '<button class="forn-link-abrir" onclick="_abrirPdfForn(\'' + tipo + '\',' + idx + ')">abrir</button>' +
+      '<button class="forn-link-trocar" onclick="document.getElementById(\'' + inputId + '\').click()">trocar</button>' +
+      '<button class="rm-btn" title="Remover PDF" onclick="_removerPdfForn(\'' + tipo + '\',' + idx + ')">×</button>';
+  } else {
+    h +=
+      '<button class="forn-link-abrir forn-anexar-pdf" onclick="document.getElementById(\'' + inputId + '\').click()">📎 Anexar PDF do pedido</button>';
+  }
+  arqDiv.innerHTML = h;
+  wrap.appendChild(arqDiv);
+
+  return wrap;
 }
 function _abrirLinkForn(tipo, idx) {
   const item = internoItems[tipo] && internoItems[tipo][idx];
@@ -81,6 +108,60 @@ function _abrirLinkForn(tipo, idx) {
   if (!l) { toast('Cole o link do pedido primeiro.', 'erro'); return; }
   if (!/^https?:\/\//i.test(l)) l = 'https://' + l;   // completa se faltar o http
   window.open(l, '_blank');
+}
+
+/* Sobe o PDF para o Storage (bucket "descritivos", subpasta fornecedores/) */
+async function _uploadArquivoForn(file) {
+  const base = eventoAtual ? eventoAtual.id : 'geral';
+  const nome = base + '/fornecedores/' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + '.pdf';
+  const { error } = await sb.storage.from('descritivos')
+    .upload(nome, file, { contentType: 'application/pdf', upsert: true });
+  if (error) throw error;
+  return sb.storage.from('descritivos').getPublicUrl(nome).data.publicUrl;
+}
+
+async function _uploadPdfForn(tipo, idx, inputEl) {
+  const item = internoItems[tipo] && internoItems[tipo][idx];
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!item || !file) return;
+  if (file.type !== 'application/pdf' && !/\.pdf$/i.test(file.name || '')) {
+    toast('Anexe um arquivo PDF.', 'erro'); inputEl.value = ''; return;
+  }
+  if (file.size > 15 * 1024 * 1024) {
+    toast('O PDF é muito grande (máximo 15 MB).', 'erro'); inputEl.value = ''; return;
+  }
+  toast('Enviando PDF...');
+  try {
+    const url = await _uploadArquivoForn(file);
+    item.arquivo = url;
+    await salvarItemInterno(tipo, idx);
+    toast('PDF anexado ✓');
+    renderInterno();
+  } catch (e) {
+    toast('Erro ao enviar o PDF.', 'erro');
+  }
+  inputEl.value = '';
+}
+
+function _abrirPdfForn(tipo, idx) {
+  const item = internoItems[tipo] && internoItems[tipo][idx];
+  const u = item && item.arquivo ? ('' + item.arquivo).trim() : '';
+  if (!u) { toast('Nenhum PDF anexado.', 'erro'); return; }
+  window.open(u, '_blank');
+}
+
+async function _removerPdfForn(tipo, idx) {
+  const item = internoItems[tipo] && internoItems[tipo][idx];
+  if (!item || !item.arquivo) return;
+  if (!confirm('Remover o PDF anexado deste fornecedor?')) return;
+  const url = '' + item.arquivo;
+  const caminho = url.split('/descritivos/')[1];
+  item.arquivo = null;
+  await salvarItemInterno(tipo, idx);
+  if (caminho) {
+    try { await sb.storage.from('descritivos').remove([decodeURIComponent(caminho.split('?')[0])]); } catch (e) { /* ignora */ }
+  }
+  renderInterno();
 }
 
 function renderEquipe() {
@@ -152,7 +233,7 @@ async function salvarItemInterno(tipo, idx) {
   const item = internoItems[tipo][idx];
   if (!item || !item.id) return;
 
-  const update = { nome: item.nome || '', qtd: item.qtd || 1, valor: item.valor || 0, link: item.link || null };
+  const update = { nome: item.nome || '', qtd: item.qtd || 1, valor: item.valor || 0, link: item.link || null, arquivo: item.arquivo || null };
   if (tipo === 'equipe') update.funcao = item.funcao || '';
 
   await sb.from('internal_costs').update(update).eq('id', item.id);

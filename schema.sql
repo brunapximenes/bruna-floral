@@ -130,6 +130,16 @@ CREATE TABLE internal_costs (
 
 CREATE INDEX idx_internal_costs_event ON internal_costs (event_id);
 
+-- Campos extras do controle interno (adicionados depois da criação da tabela):
+--   qtd        → quantidade (multiplica o valor)
+--   pagamentos → lista de pagamentos feitos a este fornecedor (JSON)
+--   link       → link do pedido que o fornecedor enviou
+--   arquivo    → URL (Storage) do PDF do pedido, quando o fornecedor manda arquivo em vez de link
+ALTER TABLE internal_costs ADD COLUMN IF NOT EXISTS qtd        NUMERIC(12,2) NOT NULL DEFAULT 1;
+ALTER TABLE internal_costs ADD COLUMN IF NOT EXISTS pagamentos JSONB NOT NULL DEFAULT '[]'::jsonb;
+ALTER TABLE internal_costs ADD COLUMN IF NOT EXISTS link       TEXT;
+ALTER TABLE internal_costs ADD COLUMN IF NOT EXISTS arquivo    TEXT;
+
 -- ============================================================
 -- ROW LEVEL SECURITY (RLS)
 -- ============================================================
