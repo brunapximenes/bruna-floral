@@ -266,6 +266,8 @@ body {
 .pgto-linha input { padding: 5px 8px; font-size: 12px; border: 1px solid var(--borda); border-radius: 6px; font-family: 'Jost', sans-serif; width: 100%; }
 .add-pgto { font-size: 11.5px; color: var(--verde-claro); background: none; border: none; cursor: pointer; padding: 2px 0; font-family: 'Jost', sans-serif; }
 .add-pgto:hover { text-decoration: underline; }
+.forn-pgto-acoes { display: flex; gap: 16px; flex-wrap: wrap; align-items: center; }
+.quitar-btn { color: var(--verde); font-weight: 500; }
 .forn-link { display: flex; gap: 6px; margin: 2px 0 8px 14px; }
 .forn-link-input { flex: 1; padding: 5px 8px; font-size: 12px; border: 1px solid var(--borda); border-radius: 6px; font-family: 'Jost', sans-serif; }
 .forn-link-abrir { font-size: 11.5px; padding: 5px 12px; border: 1px solid var(--borda); background: #fff; color: var(--verde); border-radius: 6px; cursor: pointer; white-space: nowrap; font-family: 'Jost', sans-serif; }

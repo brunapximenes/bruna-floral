@@ -290,7 +290,10 @@ function _blocoPagForn(tipo, idx, item) {
       '</div>').join('');
   }
   html += '<div class="forn-resumo" id="fornpago-' + tipo + '-' + idx + '">' + _resumoFornHTML(item) + '</div>';
-  html += '<button class="add-pgto" onclick="addPagForn(\'' + tipo + '\',' + idx + ')">+ pagamento</button>';
+  html += '<div class="forn-pgto-acoes">' +
+            '<button class="add-pgto" onclick="addPagForn(\'' + tipo + '\',' + idx + ')">+ pagamento</button>' +
+            '<button class="add-pgto quitar-btn" onclick="quitarForn(\'' + tipo + '\',' + idx + ')">✓ pagar integral</button>' +
+          '</div>';
   div.innerHTML = html;
   return div;
 }
@@ -320,6 +323,22 @@ async function addPagForn(tipo, idx) {
   item.pagamentos.push({ data: new Date().toISOString().slice(0, 10), valor: 0 });
   await salvarPagForn(tipo, idx);
   renderInterno();
+}
+
+/* Pagamento integral num clique: lança o que ainda falta, com a data de hoje */
+async function quitarForn(tipo, idx) {
+  const item = internoItems[tipo] && internoItems[tipo][idx];
+  if (!item) return;
+  const devido = (parseFloat(item.valor) || 0) * (parseFloat(item.qtd) || 1);
+  if (devido <= 0) { toast('Preencha o valor deste fornecedor primeiro.', 'erro'); return; }
+  const pago = (item.pagamentos || []).reduce((s, p) => s + (parseFloat(p.valor) || 0), 0);
+  const falta = Math.round((devido - pago) * 100) / 100;
+  if (falta <= 0.005) { toast('Este fornecedor já está quitado ✓'); return; }
+  if (!Array.isArray(item.pagamentos)) item.pagamentos = [];
+  item.pagamentos.push({ data: new Date().toISOString().slice(0, 10), valor: falta });
+  await salvarPagForn(tipo, idx);
+  renderInterno();
+  toast('Pagamento de ' + fmt(falta) + ' lançado ✓');
 }
 
 async function removerPagForn(tipo, idx, j) {
