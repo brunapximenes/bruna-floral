@@ -86,6 +86,8 @@ body {
 .campo input:focus,
 .campo select:focus,
 .campo textarea:focus { border-color: var(--verde-claro); }
+.chk-estrangeiro { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-size: 13px; font-weight: 300; color: var(--texto2, #777); cursor: pointer; }
+.chk-estrangeiro input { width: auto; padding: 0; margin: 0; }
 .campo textarea { height: 80px; resize: vertical; }
 .campo select {
   appearance: none;

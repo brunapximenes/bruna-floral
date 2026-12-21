@@ -66,7 +66,57 @@ function checkIdade() {
 }
 
 /* ── CELULAR / WHATSAPP ─────────────────────────────────────── */
+function telefoneEstrangeiro() {
+  const c = document.getElementById('estrangeiro');
+  return !!(c && c.checked);
+}
+
+/* Liga/desliga o modo "número de fora do Brasil" */
+function toggleEstrangeiro() {
+  const foreign = telefoneEstrangeiro();
+  const inp = document.getElementById('telefone');
+  const paisWrap = document.getElementById('pais-wrap');
+  const label = document.getElementById('label-telefone');
+  const erro = document.getElementById('erro-telefone');
+  if (paisWrap) paisWrap.style.display = foreign ? '' : 'none';
+  if (erro) erro.style.display = 'none';
+  if (!inp) return;
+  if (foreign) {
+    inp.setAttribute('inputmode', 'tel');
+    inp.setAttribute('maxlength', '24');
+    inp.placeholder = 'Ex: +1 555 123 4567';
+    inp.value = '';   // limpa a máscara brasileira; o país preenche o código
+    if (label) label.innerHTML = 'Celular / WhatsApp (com código do país) <span style="color:var(--rosa)">*</span>';
+  } else {
+    inp.setAttribute('inputmode', 'numeric');
+    inp.setAttribute('maxlength', '16');
+    inp.placeholder = '(81) 99999-9999';
+    const sel = document.getElementById('pais-ddi');
+    if (sel) sel.value = '';
+    if (label) label.innerHTML = 'Celular / WhatsApp (com DDD) <span style="color:var(--rosa)">*</span>';
+    mascaraTelefone(inp);
+  }
+}
+
+/* Ao escolher o país, já coloca o "+código " no começo do número */
+function aplicarDDI() {
+  const sel = document.getElementById('pais-ddi');
+  const inp = document.getElementById('telefone');
+  if (!sel || !inp) return;
+  const v = sel.value;
+  const prefixo = (v === 'outro') ? '+' : (v ? '+' + v + ' ' : '');
+  // mantém só os dígitos que a pessoa já tinha digitado (sem código antigo)
+  inp.value = prefixo;
+  inp.focus();
+}
+
 function mascaraTelefone(el) {
+  if (telefoneEstrangeiro()) {
+    // internacional: aceita + dígitos espaços ( ) e -, sem forçar formato
+    el.value = el.value.replace(/[^\d+\s()\-]/g, '').slice(0, 24);
+    if (validaTelefone()) document.getElementById('erro-telefone').style.display = 'none';
+    return;
+  }
   const v = el.value.replace(/\D/g, '').slice(0, 11);
   if (v.length <= 2)      el.value = v.length ? '(' + v : '';
   else if (v.length <= 7) el.value = '(' + v.slice(0, 2) + ') ' + v.slice(2);
@@ -76,7 +126,18 @@ function mascaraTelefone(el) {
 
 function validaTelefone() {
   const d = val('telefone').replace(/\D/g, '');
+  if (telefoneEstrangeiro()) return d.length >= 7;   // número internacional plausível
   return d.length === 10 || d.length === 11;
+}
+
+/* Mostra o erro do celular com a mensagem certa (BR x internacional) */
+function mostrarErroTelefone() {
+  const e = document.getElementById('erro-telefone');
+  if (!e) return;
+  e.textContent = telefoneEstrangeiro()
+    ? 'Informe seu número com o código do país (ex: +1 555 123 4567).'
+    : 'Por favor, informe um celular válido com DDD (11 dígitos).';
+  e.style.display = 'block';
 }
 
 /* ── NAVEGAÇÃO ──────────────────────────────────────────────── */
@@ -112,13 +173,23 @@ function atualizarProgress() {
 function proximo() {
   // Celular é obrigatório — barra a saída da primeira seção sem ele
   if (secoes[secAtual] === 'geral' && !validaTelefone()) {
-    document.getElementById('erro-telefone').style.display = 'block';
+    mostrarErroTelefone();
     document.getElementById('telefone').focus();
     return;
   }
   if (secAtual < secoes.length - 1) { secAtual++; mostrarSecao(); }
 }
 function voltar()  { if (secAtual > 0) { secAtual--; mostrarSecao(); } }
+
+/* Telefone a salvar: internacional ganha "+" na frente (marca para o painel
+   montar o WhatsApp sem prefixar o 55). Brasileiro fica como está. */
+function _telefoneParaSalvar() {
+  let tel = val('telefone') || '';
+  tel = tel.trim();
+  if (!tel) return null;
+  if (telefoneEstrangeiro() && tel.charAt(0) !== '+') tel = '+' + tel;
+  return tel;
+}
 
 /* ── MONTAR PAYLOAD DO BANCO ────────────────────────────────── */
 function montarPayload() {
@@ -132,7 +203,7 @@ function montarPayload() {
 
     // Geral
     nomes:            val('nomes')        || null,
-    telefone:         val('telefone')     || null,
+    telefone:         _telefoneParaSalvar(),
     origem:           val('origem')       || null,
     cerimonial:       val('cerimonial')   || null,
     local_evento:     val('local')        || null,
@@ -261,9 +332,11 @@ async function enviar() {
   if (!validaTelefone()) {
     secAtual = secoes.indexOf('geral');
     mostrarSecao();
-    document.getElementById('erro-telefone').style.display = 'block';
+    mostrarErroTelefone();
     document.getElementById('telefone').focus();
-    toast('Informe o celular com DDD para enviar.', 'erro');
+    toast(telefoneEstrangeiro()
+      ? 'Informe o número com o código do país para enviar.'
+      : 'Informe o celular com DDD para enviar.', 'erro');
     return;
   }
 

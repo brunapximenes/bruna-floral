@@ -89,9 +89,9 @@ function renderLista(eventos) {
     const convidados  = e.num_convidados ? `👥 ${e.num_convidados} pessoas` : '';
     const local       = e.local_evento ? `📍 ${e.local_evento}` : '';
     const chegou      = `Recebido em ${fmtData(e.created_at.split('T')[0])}`;
-    const telDig      = (e.telefone || '').replace(/\D/g, '');
-    const telefone    = (telDig.length === 10 || telDig.length === 11)
-      ? `<a href="https://wa.me/55${telDig}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:#25a15a;text-decoration:none;">📱 ${e.telefone}</a>`
+    const telWa       = _waNumero(e.telefone);   // estrangeiro (+) ou BR (prefixa 55)
+    const telefone    = telWa
+      ? `<a href="https://wa.me/${telWa}" target="_blank" rel="noopener" onclick="event.stopPropagation()" style="color:#25a15a;text-decoration:none;">📱 ${e.telefone}</a>`
       : (e.telefone ? `📱 ${e.telefone}` : '');
 
     return `

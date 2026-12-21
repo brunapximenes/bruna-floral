@@ -200,9 +200,9 @@ function preencherCampos(d) {
 function atualizarLinkWhats() {
   const link = document.getElementById('link-whats');
   if (!link) return;
-  const d = (val('telefone') || '').replace(/\D/g, '');
-  if (d.length === 10 || d.length === 11) {
-    link.href = 'https://wa.me/55' + d;
+  const num = _waNumero(val('telefone'));   // trata estrangeiro (+) e BR (prefixa 55)
+  if (num) {
+    link.href = 'https://wa.me/' + num;
     link.style.display = '';
   } else {
     link.style.display = 'none';
