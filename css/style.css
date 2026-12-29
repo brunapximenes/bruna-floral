@@ -184,6 +184,7 @@ body {
 .badge-contrato  { background: #f0f9ff; color: #0369a1; }
 .badge-aguardando { background: #f5f3ff; color: #7c3aed; }
 .badge-fechado   { background: #f0fdf4; color: var(--status-fechado); }
+.badge-concluido { background: #eef6f6; color: #0f766e; }
 .badge-cancelado { background: #f9fafb; color: var(--status-cancelado); }
 /* ── Calculadora da aba Orçamento ── */
 .calc { position: fixed; right: 20px; top: 150px; width: 224px; background: #fff; border: 1px solid var(--borda); border-radius: 12px; padding: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.12); z-index: 40; outline: none; }

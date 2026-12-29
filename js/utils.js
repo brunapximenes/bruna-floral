@@ -56,6 +56,7 @@ const STATUS_LABELS = {
   orcamento_enviado:       'Orçamento enviado',
   contrato_enviado:        'Contrato enviado',
   fechado:                 'Fechado',
+  concluido:               'Concluído',
   cancelado:               'Cancelado'
 };
 const STATUS_BADGE = {
@@ -65,6 +66,7 @@ const STATUS_BADGE = {
   orcamento_enviado:       'badge-orc',
   contrato_enviado:        'badge-contrato',
   fechado:                 'badge-fechado',
+  concluido:               'badge-concluido',
   cancelado:               'badge-cancelado'
 };
 

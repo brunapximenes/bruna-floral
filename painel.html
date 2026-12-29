@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Painel — Bruna Ximenes</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css?v=53">
+<link rel="stylesheet" href="/css/style.css?v=54">
 <style>
 /* ── LOGIN ──────────────────────────────────────────── */
 #tela-login {
@@ -259,6 +259,7 @@
         <option value="orcamento_enviado">Orçamento enviado</option>
         <option value="contrato_enviado">Contrato enviado</option>
         <option value="fechado">Fechado</option>
+        <option value="concluido">Concluído</option>
         <option value="cancelado">Cancelado</option>
       </select>
       <select class="filtro-select" id="f-tipo" onchange="filtrar()">
@@ -298,6 +299,7 @@
         <option value="orcamento_enviado">Orçamento enviado</option>
         <option value="contrato_enviado">Contrato enviado</option>
         <option value="fechado">Fechado</option>
+        <option value="concluido">Concluído</option>
         <option value="cancelado">Cancelado</option>
       </select>
       <button class="btn-excluir-evento" title="Excluir ou arquivar" onclick="confirmarExcluir()">🗑</button>
@@ -984,7 +986,7 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js"></script>
 <script src="/js/config.js?v=2"></script>
 <script src="/js/supabase-client.js"></script>
-<script src="/js/utils.js?v=4"></script>
+<script src="/js/utils.js?v=5"></script>
 <script src="/js/painel-auth.js?v=2"></script>
 <script src="/js/painel-lista.js?v=8"></script>
 <script src="/js/painel-evento.js?v=8"></script>
