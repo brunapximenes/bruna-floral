@@ -73,8 +73,12 @@
 .mini-dia { font-size: 9px; text-align: center; color: #777; aspect-ratio: 1; display: flex; align-items: center; justify-content: center; border-radius: 50%; }
 .mini-dia.fechado { background: var(--rosa); color: #fff; font-weight: 700; cursor: pointer; }
 .mini-dia.fechado:hover { filter: brightness(0.92); }
-.agenda-legenda { font-size: 11px; color: #777; margin-top: 12px; display: flex; align-items: center; gap: 6px; }
+.mini-dia.concluido { background: #0f766e; color: #fff; font-weight: 700; cursor: pointer; }
+.mini-dia.concluido:hover { filter: brightness(0.92); }
+.agenda-legenda { font-size: 11px; color: #777; margin-top: 12px; display: flex; align-items: center; flex-wrap: wrap; gap: 6px 14px; }
+.agenda-legenda > span.leg-item { display: inline-flex; align-items: center; gap: 6px; }
 .agenda-dot { width: 11px; height: 11px; border-radius: 50%; background: var(--rosa); display: inline-block; }
+.agenda-dot.concluido { background: #0f766e; }
 .agenda-pop-item { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 0; border-bottom: 1px solid var(--borda); }
 .agenda-pop-item:last-child { border-bottom: none; }
 .agenda-pop-item button { background: var(--verde); color: #fff; border: none; border-radius: 7px; padding: 7px 16px; cursor: pointer; font-family: 'Jost', sans-serif; font-size: 13px; }
@@ -280,7 +284,7 @@
           <button class="agenda-nav" onclick="mudarAnoAgenda(1)">▶</button>
         </div>
         <div id="agenda-cal"></div>
-        <div class="agenda-legenda"><span class="agenda-dot"></span> Pedido fechado</div>
+        <div class="agenda-legenda"><span class="leg-item"><span class="agenda-dot"></span> Pedido fechado</span><span class="leg-item"><span class="agenda-dot concluido"></span> Concluído</span></div>
       </aside>
     </div>
   </div>
@@ -988,7 +992,7 @@
 <script src="/js/supabase-client.js"></script>
 <script src="/js/utils.js?v=5"></script>
 <script src="/js/painel-auth.js?v=2"></script>
-<script src="/js/painel-lista.js?v=8"></script>
+<script src="/js/painel-lista.js?v=9"></script>
 <script src="/js/painel-evento.js?v=8"></script>
 <script src="/js/painel-orcamento.js?v=8"></script>
 <script src="/js/painel-interno.js?v=12"></script>

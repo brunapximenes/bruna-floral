@@ -144,11 +144,11 @@ function renderAgenda() {
 
   _agendaFechados = {};
   (todosEventos || []).forEach(e => {
-    if (e.status === 'fechado' && e.data_evento) {
+    if ((e.status === 'fechado' || e.status === 'concluido') && e.data_evento) {
       const p = e.data_evento.split('-').map(Number);
       if (p[0] === _agendaAno) {
         const k = p[1] + '-' + p[2];
-        (_agendaFechados[k] = _agendaFechados[k] || []).push({ id: e.id, nomes: e.nomes || 'Evento' });
+        (_agendaFechados[k] = _agendaFechados[k] || []).push({ id: e.id, nomes: e.nomes || 'Evento', status: e.status });
       }
     }
   });
@@ -163,8 +163,11 @@ function renderAgenda() {
     for (let d = 1; d <= nDias; d++) {
       const k = mes + '-' + d;
       if (_agendaFechados[k]) {
-        const nomes = _agendaFechados[k].map(x => x.nomes).join(', ').replace(/"/g, "'");
-        dias += `<span class="mini-dia fechado" title="${nomes}" onclick="abrirDiaAgenda('${k}')">${d}</span>`;
+        const arr = _agendaFechados[k];
+        const nomes = arr.map(x => x.nomes).join(', ').replace(/"/g, "'");
+        // dia com algum "fechado" usa a marca rosa; só concluídos usa a marca teal
+        const cls = arr.some(x => x.status === 'fechado') ? 'fechado' : 'concluido';
+        dias += `<span class="mini-dia ${cls}" title="${nomes}" onclick="abrirDiaAgenda('${k}')">${d}</span>`;
       } else {
         dias += `<span class="mini-dia">${d}</span>`;
       }
