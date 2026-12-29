@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Painel — Bruna Ximenes</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css?v=52">
+<link rel="stylesheet" href="/css/style.css?v=53">
 <style>
 /* ── LOGIN ──────────────────────────────────────────── */
 #tela-login {
@@ -177,6 +177,8 @@
 .evento-header-nome:hover { border-color: rgba(255,255,255,.35); }
 .evento-header-nome:focus { border-color: rgba(255,255,255,.7); background: rgba(255,255,255,.1); }
 .status-select { padding: 7px 30px 7px 12px; border: 1px solid rgba(255,255,255,.4); border-radius: 6px; background: transparent; color: #fff; font-family: 'Jost', sans-serif; font-size: 12px; cursor: pointer; appearance: none; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%23ffffff' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-position: right 8px center; outline: none; }
+/* A listinha que abre é branca → as opções precisam de letra escura (senão some: branco no branco) */
+.status-select option { color: #2c2c2c; background: #fff; }
 
 /* Abas do evento */
 .abas-wrap {
@@ -991,7 +993,7 @@
 <script src="/js/painel-pagamento.js?v=4"></script>
 <script src="/js/gerar-pdf.js?v=7"></script>
 <script src="/js/exportar-sheets.js"></script>
-<script src="/js/painel-descritivo.js?v=32"></script>
+<script src="/js/painel-descritivo.js?v=33"></script>
 <script src="/js/painel-anotacoes.js?v=1"></script>
 <script src="/js/painel-convidados.js?v=10"></script>
 <script src="/js/painel-logistica.js?v=6"></script>

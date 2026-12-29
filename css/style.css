@@ -475,6 +475,12 @@ body {
 .ds-ficha { background: var(--creme); border-left: 3px solid var(--rosa); padding: 10px 14px; margin-bottom: 20px; font-size: 12px; }
 .ds-ficha-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 1px 20px; }
 .ds-ficha strong { color: var(--verde); font-weight: 500; }
+/* Local e Convidados dentro da ficha: campos "ligados" (editar aqui atualiza o card).
+   Underline discreto só no editor (sumindo na impressão). */
+.ds-ficha-val { outline: none; border-bottom: 1px dashed transparent; cursor: text; min-width: 24px; display: inline-block; }
+.ds-ficha-val:hover { border-bottom-color: #d8cfc5; }
+.ds-ficha-val:focus { border-bottom-color: var(--rosa); }
+.ds-ficha-val:empty::before { content: attr(data-placeholder); color: #bbb; }
 .ds-titulo-orc { font-family: 'Cormorant Garamond', serif; font-size: 17px; font-weight: 700; color: #2c2c2c; text-transform: uppercase; letter-spacing: .14em; margin-bottom: 18px; }
 .ds-secao { margin-bottom: 18px; }
 .ds-secao-titulo { font-size: 10px; font-weight: 500; text-transform: uppercase; letter-spacing: .18em; color: var(--verde); border-bottom: 1px solid #d5cfc7; padding-bottom: 4px; margin-bottom: 10px; }

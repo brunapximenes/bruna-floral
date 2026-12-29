@@ -86,6 +86,7 @@ function carregarDescritivo() {
     _guardarLocal(CHAVE, doc.innerHTML);
   }
 
+  _migrarFichaLigada(doc);   // descritivos antigos: transforma Local/Convidados em campos ligados
   _bindDescInput(doc, CHAVE);
   _initNudge();
   _initAtalhosImg();
@@ -341,6 +342,88 @@ function _bindDescInput(doc, CHAVE) {
   doc.onclick       = _descClick;
   doc.onkeydown     = _descTecla;
   doc.onbeforeinput = _descBeforeInput;
+  // Campos "ligados" da ficha (Local / Convidados): editar aqui atualiza a coluna e o card
+  if (!doc._fichaBound) {
+    doc._fichaBound = true;
+    doc.addEventListener('input', _onFichaInput);
+  }
+}
+
+/* ── FICHA LIGADA (Local / Convidados) ───────────────────────────
+   Esses dois valores da ficha do descritivo são espelhados nas colunas
+   do evento (local_evento / num_convidados). Ao editá-los aqui, salvamos
+   na coluna — assim o card da lista e a aba de informações ficam em dia.
+   A Data NÃO entra aqui: na ficha ela aparece por extenso e lê-la de volta
+   como data seria frágil; continua sendo editada no campo próprio. ── */
+let _fichaTimer = null;
+
+function _onFichaInput(e) {
+  const span = e.target && e.target.closest ? e.target.closest('.ds-ficha-val') : null;
+  if (!span) return;
+  const campo = span.getAttribute('data-campo');
+  if (!campo) return;
+  // mostra/esconde o " pessoas" conforme houver número
+  if (campo === 'num_convidados') {
+    const suf = span.parentElement && span.parentElement.querySelector('.ds-ficha-suf');
+    if (suf) suf.style.display = (span.textContent || '').replace(/\D/g, '') ? '' : 'none';
+  }
+  clearTimeout(_fichaTimer);
+  _fichaTimer = setTimeout(() => _salvarFichaCampo(campo, span), 700);
+}
+
+async function _salvarFichaCampo(campo, span) {
+  if (!eventoAtual || !span) return;
+  let valor;
+  if (campo === 'num_convidados') {
+    const dig = (span.textContent || '').replace(/\D/g, '');
+    valor = dig ? parseInt(dig, 10) : null;
+  } else {
+    const t = (span.textContent || '').trim();
+    valor = (t && t !== '—') ? t : null;
+  }
+
+  eventoAtual[campo] = valor;
+
+  // mantém a aba "Informações" em sincronia (se o campo estiver na tela)
+  const inputId = campo === 'local_evento' ? 'local' : (campo === 'num_convidados' ? 'pessoas' : null);
+  if (inputId) { const el = document.getElementById(inputId); if (el) el.value = (valor == null ? '' : valor); }
+
+  const upd = {}; upd[campo] = valor;
+  const { error } = await sb.from('events').update(upd).eq('id', eventoAtual.id);
+  if (error) { console.error('salvar ficha ' + campo, error); }
+}
+
+/* Converte a ficha de descritivos ANTIGOS (texto puro) nos campos ligados,
+   preservando o valor que já estava escrito. Roda em memória a cada abertura;
+   não salva sozinho — a 1ª edição da Bruna persiste o formato novo. */
+function _migrarFichaLigada(doc) {
+  try {
+    const grid = doc.querySelector('.ds-ficha-grid');
+    if (!grid) return;
+    Array.from(grid.children).forEach((cel) => {
+      if (cel.querySelector && cel.querySelector('.ds-ficha-val')) return;  // já migrado
+      const strong = cel.querySelector && cel.querySelector('strong');
+      if (!strong) return;
+      const rotulo = (strong.textContent || '').trim().toLowerCase();
+      let campo = null, soNumero = false;
+      if (rotulo.indexOf('local') === 0)      { campo = 'local_evento'; }
+      else if (rotulo.indexOf('convidado') === 0) { campo = 'num_convidados'; soNumero = true; }
+      if (!campo) return;
+
+      // valor atual = tudo que vem depois do rótulo (preserva o que a Bruna digitou)
+      let bruto = (cel.textContent || '').replace(strong.textContent, '').trim();
+      if (bruto === '—') bruto = '';
+      let valor = bruto, sufixo = '';
+      if (soNumero) {
+        const dig = bruto.replace(/\D/g, '');
+        valor = dig;
+        sufixo = '<span class="ds-ficha-suf" contenteditable="false"' + (dig ? '' : ' style="display:none"') + '> pessoas</span>';
+      }
+      const esc = (valor || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+      cel.innerHTML = '<strong>' + strong.textContent + '</strong> ' +
+        '<span class="ds-ficha-val" data-campo="' + campo + '" contenteditable="true" data-placeholder="—">' + esc + '</span>' + sufixo;
+    });
+  } catch (e) { /* nunca trava a abertura do descritivo */ }
 }
 
 /* Digitar (espaço/letra) com uma seleção que ATRAVESSA blocos diferentes: o padrão do
@@ -1642,12 +1725,12 @@ function templateDescritivo(ev) {
 
     '<div class="ds-ficha">' +
       '<div class="ds-ficha-grid">' +
-        '<div><strong>Local:</strong> ' + (ev.local_evento || '—') + '</div>' +
+        '<div><strong>Local:</strong> <span class="ds-ficha-val" data-campo="local_evento" contenteditable="true" data-placeholder="—">' + (ev.local_evento || '') + '</span></div>' +
         '<div><strong>Horário:</strong> ' + (ev.horario || '—') + '</div>' +
         '<div><strong>Estilo:</strong> ' + (ev.estilo || '—') + '</div>' +
         '<div><strong>Cerimonial:</strong> ' + (ev.cerimonial || '—') + '</div>' +
         '<div><strong>Paleta:</strong> ' + (ev.paleta || '—') + '</div>' +
-        '<div><strong>Convidados:</strong> ' + (ev.num_convidados ? ev.num_convidados + ' pessoas' : '—') + '</div>' +
+        '<div><strong>Convidados:</strong> <span class="ds-ficha-val" data-campo="num_convidados" contenteditable="true" data-placeholder="—">' + (ev.num_convidados || '') + '</span><span class="ds-ficha-suf" contenteditable="false"' + (ev.num_convidados ? '' : ' style="display:none"') + '> pessoas</span></div>' +
       '</div>' +
     '</div>' +
 
@@ -1715,6 +1798,7 @@ function _dsCssImprimir() {
     '.ds-ficha{background:var(--creme);border-left:3px solid var(--rosa);padding:10px 14px;margin-bottom:20px;font-size:12px;}' +
     '.ds-ficha-grid{display:grid;grid-template-columns:1fr 1fr;gap:1px 20px;}' +
     '.ds-ficha strong{color:var(--verde);font-weight:500;}' +
+    '.ds-ficha-val:empty::before{content:attr(data-placeholder);color:#bbb;}' +
     '.ds-titulo-orc{font-family:\'Cormorant Garamond\',serif;font-size:17px;font-weight:700;color:#2c2c2c;text-transform:uppercase;letter-spacing:.14em;margin-bottom:18px;}' +
     '.ds-secao{margin-bottom:18px;}' +
     '.ds-secao-titulo{font-size:10px;font-weight:500;text-transform:uppercase;letter-spacing:.18em;color:var(--verde);border-bottom:1px solid #d5cfc7;padding-bottom:4px;margin-bottom:10px;}' +
