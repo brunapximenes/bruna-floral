@@ -934,6 +934,25 @@
         onkeydown="if(event.key==='Enter')criarNovoEvento()">
       <div class="modal-dica" id="ne-dica"></div>
     </div>
+    <div class="modal-campo">
+      <label for="ne-data">Data do evento <span style="font-weight:300;color:#999;">(opcional)</span></label>
+      <input id="ne-data" type="date">
+    </div>
+    <div class="modal-campo">
+      <label for="ne-local">Local <span style="font-weight:300;color:#999;">(opcional)</span></label>
+      <input id="ne-local" type="text" placeholder="Ex.: Quintas da Praia"
+        onkeydown="if(event.key==='Enter')criarNovoEvento()">
+    </div>
+    <div class="modal-campo">
+      <label for="ne-convidados">Nº de convidados <span style="font-weight:300;color:#999;">(opcional)</span></label>
+      <input id="ne-convidados" type="number" min="0" inputmode="numeric" placeholder="Ex.: 100"
+        onkeydown="if(event.key==='Enter')criarNovoEvento()">
+    </div>
+    <div class="modal-campo">
+      <label for="ne-telefone">Celular <span style="font-weight:300;color:#999;">(opcional)</span></label>
+      <input id="ne-telefone" type="tel" placeholder="(81) 99999-9999"
+        onkeydown="if(event.key==='Enter')criarNovoEvento()">
+    </div>
     <button class="modal-btn-ok" id="ne-criar" onclick="criarNovoEvento()">Criar evento</button>
     <button class="modal-btn-cancelar" onclick="fecharNovoEvento()">Cancelar</button>
   </div>
@@ -965,7 +984,7 @@
 <script src="/js/supabase-client.js"></script>
 <script src="/js/utils.js?v=4"></script>
 <script src="/js/painel-auth.js?v=2"></script>
-<script src="/js/painel-lista.js?v=7"></script>
+<script src="/js/painel-lista.js?v=8"></script>
 <script src="/js/painel-evento.js?v=8"></script>
 <script src="/js/painel-orcamento.js?v=8"></script>
 <script src="/js/painel-interno.js?v=12"></script>

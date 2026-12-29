@@ -198,6 +198,11 @@ function novoEvento() {
   const tipo = document.getElementById('ne-tipo');
   if (nome) nome.value = '';
   if (tipo) tipo.value = 'casamento';
+  // limpa também os campos opcionais, para não carregar valores de uma criação anterior
+  ['ne-data', 'ne-local', 'ne-convidados', 'ne-telefone'].forEach(id => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
   _neAtualizaDica();
   const pop = document.getElementById('novo-evento-pop');
   if (pop) pop.style.display = 'flex';
@@ -229,9 +234,20 @@ async function criarNovoEvento() {
   const btn = document.getElementById('ne-criar');
   if (btn) { btn.disabled = true; btn.textContent = 'Criando...'; }
 
+  // Campos opcionais: só entram no registro quando preenchidos (senão ficam nulos)
+  const registro = { tipo_evento: tipo, status: 'novo', nomes: nome };
+  const data_evento  = (document.getElementById('ne-data').value || '').trim();
+  const local_evento = (document.getElementById('ne-local').value || '').trim();
+  const convidados   = (document.getElementById('ne-convidados').value || '').trim();
+  const telefone     = (document.getElementById('ne-telefone').value || '').trim();
+  if (data_evento)  registro.data_evento   = data_evento;
+  if (local_evento) registro.local_evento  = local_evento;
+  if (convidados)   registro.num_convidados = parseInt(convidados, 10);
+  if (telefone)     registro.telefone      = telefone;
+
   const { data, error } = await sb
     .from('events')
-    .insert([{ tipo_evento: tipo, status: 'novo', nomes: nome }])
+    .insert([registro])
     .select()
     .single();
 
