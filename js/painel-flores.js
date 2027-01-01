@@ -149,6 +149,7 @@ function renderPedidoFlores() {
   cont.innerHTML =
     '<div class="metrics" id="pf-metrics"></div>' +
     '<div class="pf-fornbar" id="pf-fornbar"></div>' +
+    '<div class="pf-todas" id="pf-todas"></div>' +
     '<div class="pf-blocos" id="pf-blocos">' + blocos + '</div>' +
     '<div class="pf-acoes">' +
       '<button class="add-btn" onclick="addAmbienteExtra()">➕ Adicionar ambiente</button>' +
@@ -157,7 +158,41 @@ function renderPedidoFlores() {
 
   renderPfMetrics();
   renderFornbar();
+  renderTodasFlores();
   _bindBlocos(cont);
+}
+
+/* Nomes distintos de todas as flores em uso (na ordem da lista) */
+function _floresDistintas() {
+  const seen = [];
+  (pedidoFlores.linhas || []).forEach(l => {
+    const n = (l.flor || '').trim();
+    if (n && seen.indexOf(n) < 0) seen.push(n);
+  });
+  return seen;
+}
+
+/* Painel "Todas as flores do pedido": copiar a lista inteira (ou uma flor)
+   pra colar no "colar várias flores" de um ambiente. */
+function renderTodasFlores() {
+  const box = document.getElementById('pf-todas');
+  if (!box) return;
+  const nomes = _floresDistintas();
+  if (!nomes.length) { box.innerHTML = ''; return; }
+  const chips = nomes.map(n =>
+    '<span class="pf-todas-chip" data-nome="' + _esc(n) + '" title="Copiar esta flor">' + _esc(n) + '</span>').join('');
+  box.innerHTML =
+    '<div class="pf-todas-head">' +
+      '<span class="pf-todas-tit">🌸 Todas as flores do pedido (' + nomes.length + ')</span>' +
+      '<button class="add-btn pf-todas-copiar">📋 Copiar todas</button>' +
+    '</div>' +
+    '<div class="pf-todas-chips">' + chips + '</div>' +
+    '<div class="pf-todas-dica">Clique numa flor para copiá-la, ou use "Copiar todas" e cole em <strong>"📋 colar várias flores"</strong> de um ambiente.</div>';
+  box.querySelectorAll('.pf-todas-chip').forEach(el => {
+    el.onclick = () => _copiarTexto(el.dataset.nome, '"' + el.dataset.nome + '" copiada ✓');
+  });
+  const cp = box.querySelector('.pf-todas-copiar');
+  if (cp) cp.onclick = () => _copiarTexto(nomes.join('\n'), nomes.length + ' flores copiadas ✓');
 }
 
 /* Opções do <select> de fornecedor, com o valor atual selecionado */
@@ -700,11 +735,12 @@ function fecharVistaFlores() {
   if (pop) pop.style.display = 'none';
 }
 
-async function copiarVistaTexto() {
-  const txt = _pfVistaTexto || '';
+/* Copia texto pra área de transferência, com fallback pra navegadores antigos */
+async function _copiarTexto(txt, msg) {
+  txt = txt || '';
   try {
     await navigator.clipboard.writeText(txt);
-    toast('Lista copiada ✓ cole no WhatsApp');
+    toast(msg || 'Copiado ✓');
   } catch (e) {
     const ta = document.createElement('textarea');
     ta.value = txt; ta.style.position = 'fixed'; ta.style.left = '-9999px';
@@ -712,9 +748,11 @@ async function copiarVistaTexto() {
     let ok = false;
     try { ok = document.execCommand('copy'); } catch (_) {}
     document.body.removeChild(ta);
-    toast(ok ? 'Lista copiada ✓ cole no WhatsApp' : 'Não consegui copiar automaticamente.', ok ? '' : 'erro');
+    toast(ok ? (msg || 'Copiado ✓') : 'Não consegui copiar automaticamente.', ok ? '' : 'erro');
   }
 }
+
+function copiarVistaTexto() { _copiarTexto(_pfVistaTexto || '', 'Lista copiada ✓ cole no WhatsApp'); }
 
 async function _vistaCanvas() {
   const card = document.getElementById('pf-export-card');
