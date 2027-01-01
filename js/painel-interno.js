@@ -428,4 +428,17 @@ function atualizarTotaisInterno() {
     metricHTML('Valor pendente do cliente', vPendCli, clsPendCli) +
     metricHTML('Total pago a fornecedores', fmt(pago), '') +
     metricHTML('Valor pendente dos fornecedores', vPendForn, clsPendForn);
+
+  // Segunda linha no topo: repete Total de venda / custo / lucro (mesma conta do rodapé),
+  // sem remover os do rodapé (#metrics-int, montado em updateTotais).
+  const el2 = document.getElementById('metrics-int-topo2');
+  if (el2) {
+    const venda = (typeof _totalVendaEvento === 'function') ? _totalVendaEvento() : 0;
+    const custo = (typeof calcCusto === 'function') ? calcCusto() : 0;
+    const lucro = venda - custo;
+    el2.innerHTML =
+      metricHTML('Total de venda', fmt(venda), '') +
+      metricHTML('Total de custo', fmt(custo), 'bad') +
+      metricHTML('Lucro do evento', fmt(lucro), lucro >= 0 ? 'ok' : 'bad');
+  }
 }

@@ -205,6 +205,9 @@ function updateTotais() {
       metricHTML('Total de custo', fmt(custo), 'bad') +
       metricHTML('Lucro do evento', fmt(lucroEf), lucroEf >= 0 ? 'ok' : 'bad');
   }
+
+  // Replica venda/custo/lucro também no topo do Controle interno (2ª linha)
+  if (typeof atualizarTotaisInterno === 'function') atualizarTotaisInterno();
 }
 
 function metricHTML(label, valor, cls) {
