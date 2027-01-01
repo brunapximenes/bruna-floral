@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Painel — Bruna Ximenes</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css?v=56">
+<link rel="stylesheet" href="/css/style.css?v=57">
 <style>
 /* ── LOGIN ──────────────────────────────────────────── */
 #tela-login {
@@ -670,10 +670,20 @@
 
       <!-- PEDIDO DE FLORES -->
       <div class="pag" id="pag-flores">
-        <div class="pf-dica">As colunas de ambiente vêm dos <strong>subtítulos do descritivo</strong> deste evento. Use <strong>"+ Adicionar ambiente"</strong> para incluir outros só aqui. Se a tabela ficar larga, role para o lado.</div>
-        <div id="pag-flores-conteudo"></div>
-        <div class="acoes-wrap">
-          <button class="btn-outline-verde" onclick="imprimirAba('pag-flores','Pedido de flores')">🖨 Salvar em PDF</button>
+        <div class="pf-layout">
+          <aside class="pf-importar">
+            <div class="pf-importar-tit">📝 Adicionar flores em lote</div>
+            <textarea id="pf-importar-txt" placeholder="Uma flor por linha. Ex.:&#10;Rosa branca&#10;Gipsófila&#10;Eucalipto mini&#10;Lisianto"></textarea>
+            <button class="add-btn pf-importar-btn" onclick="importarFloresLista()">+ Importar para a planilha</button>
+            <div class="pf-importar-dica">Cada linha vira uma flor na planilha. Depois é só escolher o fornecedor e as quantidades.</div>
+          </aside>
+          <div class="pf-main">
+            <div class="pf-dica">As colunas de ambiente vêm dos <strong>subtítulos do descritivo</strong> deste evento. Use <strong>"+ Adicionar ambiente"</strong> para incluir outros só aqui. Se a tabela ficar larga, role para o lado.</div>
+            <div id="pag-flores-conteudo"></div>
+            <div class="acoes-wrap">
+              <button class="btn-outline-verde" onclick="imprimirAba('pag-flores','Pedido de flores')">🖨 Salvar em PDF</button>
+            </div>
+          </div>
         </div>
       </div>
 
@@ -1021,7 +1031,7 @@
 <script src="/js/painel-evento.js?v=8"></script>
 <script src="/js/painel-orcamento.js?v=9"></script>
 <script src="/js/painel-interno.js?v=14"></script>
-<script src="/js/painel-flores.js?v=1"></script>
+<script src="/js/painel-flores.js?v=2"></script>
 <script src="/js/painel-pagamento.js?v=5"></script>
 <script src="/js/gerar-pdf.js?v=7"></script>
 <script src="/js/exportar-sheets.js"></script>

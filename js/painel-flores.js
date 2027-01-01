@@ -16,6 +16,12 @@ function _esc(s) {
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 }
 
+/* Primeira letra maiúscula, resto como foi digitado (ex.: "rosa de jardim" → "Rosa de jardim") */
+function _capPrimeira(s) {
+  s = ('' + (s == null ? '' : s)).trim();
+  return s ? s.charAt(0).toUpperCase() + s.slice(1) : s;
+}
+
 /* ── CARREGAR ───────────────────────────────────────────────── */
 async function carregarPedidoFlores() {
   if (!eventoAtual) return;
@@ -170,7 +176,18 @@ function _selectForn(valor, idx) {
 function _bindPfInputs(cont) {
   cont.querySelectorAll('.pf-in').forEach(el => {
     el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', _onPfInput);
+    if (el.dataset.k === 'flor') el.addEventListener('blur', _onFlorBlur);
   });
+}
+
+/* Ao sair do campo da flor, garante a primeira letra maiúscula */
+function _onFlorBlur(e) {
+  const el = e.target;
+  const idx = parseInt(el.dataset.idx, 10);
+  const l = pedidoFlores.linhas[idx];
+  if (!l) return;
+  const cap = _capPrimeira(el.value);
+  if (cap !== el.value) { el.value = cap; l.flor = cap; _salvarPedidoFloresDebounce(); }
 }
 
 function _onPfInput(e) {
@@ -220,8 +237,21 @@ function removerLinhaFlor(idx) {
   salvarPedidoFlores();
   renderPedidoFlores();
 }
+
+/* Importar várias flores de uma vez: cada linha do bloco à esquerda vira uma flor */
+function importarFloresLista() {
+  const ta = document.getElementById('pf-importar-txt');
+  if (!ta) return;
+  const nomes = (ta.value || '').split('\n').map(s => s.trim()).filter(Boolean);
+  if (!nomes.length) { toast('Escreva ao menos uma flor (uma por linha).', 'erro'); return; }
+  nomes.forEach(n => pedidoFlores.linhas.push({ flor: _capPrimeira(n), fornecedor: '', qtds: {}, preco: 0 }));
+  ta.value = '';
+  salvarPedidoFlores();
+  renderPedidoFlores();
+  toast(nomes.length === 1 ? '1 flor adicionada ✓' : nomes.length + ' flores adicionadas ✓');
+}
 function addAmbienteExtra() {
-  const nome = (prompt('Nome do novo ambiente (coluna):') || '').trim();
+  const nome = _capPrimeira(prompt('Nome do novo ambiente (coluna):') || '');
   if (!nome) return;
   if (_ambientesAtivos().indexOf(nome) >= 0) { toast('Esse ambiente já existe.', 'erro'); return; }
   pedidoFlores.ambientes_extra.push(nome);
@@ -263,7 +293,7 @@ function renderFornPopup() {
 }
 async function addFornFlor() {
   const inp = document.getElementById('forn-flores-novo');
-  const nome = (inp && inp.value || '').trim();
+  const nome = _capPrimeira(inp && inp.value || '');
   if (!nome) return;
   if (fornecedoresFlores.some(f => f.nome.toLowerCase() === nome.toLowerCase())) { toast('Esse fornecedor já está na lista.', 'erro'); return; }
   const { data, error } = await sb.from('flower_suppliers').insert([{ nome, ordem: fornecedoresFlores.length }]).select().single();
@@ -273,7 +303,7 @@ async function addFornFlor() {
   renderFornPopup();
 }
 async function renomearFornFlor(id, nome) {
-  nome = (nome || '').trim();
+  nome = _capPrimeira(nome || '');
   if (!nome) return;
   await sb.from('flower_suppliers').update({ nome }).eq('id', id);
   const f = fornecedoresFlores.find(x => x.id === id);
