@@ -252,10 +252,16 @@ function renderPagamentos() {
   pagamentosRecebidos.forEach((p, idx) => {
     const row = document.createElement('div');
     row.className = 'item-row';
-    row.style.gridTemplateColumns = '1fr 150px 96px 28px';
+    row.style.gridTemplateColumns = '1fr 110px 150px 96px 28px';
+    const forma = p.forma || '';
     row.innerHTML =
       '<input type="date" value="' + (p.data || '') + '" style="width:100%" ' +
         'oninput="pagamentosRecebidos[' + idx + '].data=this.value" onchange="salvarPagamentosRecebidos()">' +
+      '<select style="width:100%" onchange="pagamentosRecebidos[' + idx + '].forma=this.value;salvarPagamentosRecebidos()">' +
+        '<option value=""' + (forma === '' ? ' selected' : '') + '>—</option>' +
+        '<option value="pix"' + (forma === 'pix' ? ' selected' : '') + '>Pix</option>' +
+        '<option value="dinheiro"' + (forma === 'dinheiro' ? ' selected' : '') + '>Dinheiro</option>' +
+      '</select>' +
       '<input type="number" placeholder="0,00" value="' + (p.valor || '') + '" style="width:100%" ' +
         'oninput="pagamentosRecebidos[' + idx + '].valor=parseFloat(this.value)||0;atualizarMetricasPag()" onchange="salvarPagamentosRecebidos()">' +
       '<button class="recibo-btn" title="Gerar recibo em PDF para o cliente" onclick="gerarReciboRecebimento(' + idx + ')">🧾 Recibo</button>' +
@@ -290,7 +296,7 @@ function calcTotalRecebido() {
 
 async function addPagamentoRecebido() {
   if (!eventoAtual) return;
-  pagamentosRecebidos.push({ data: new Date().toISOString().slice(0, 10), valor: 0 });
+  pagamentosRecebidos.push({ data: new Date().toISOString().slice(0, 10), valor: 0, forma: 'pix' });
   await salvarPagamentosRecebidos();
   renderPagamentos();
 }
