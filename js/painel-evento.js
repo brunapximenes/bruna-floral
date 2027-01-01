@@ -32,40 +32,51 @@ function orcamentoDoEvento(ev) {
 }
 
 /* ── NAVEGAÇÃO ──────────────────────────────────────────────── */
+let _abrindoEvento = false;
 async function abrirEvento(id) {
-  document.getElementById('tela-lista').classList.remove('active');
-  document.getElementById('tela-evento').classList.add('active');
-  window.scrollTo({ top: 0 });
+  if (_abrindoEvento) return;          // evita abrir duas vezes num clique duplo
+  _abrindoEvento = true;
+  try {
+    // Busca PRIMEIRO (com tentativas): no 1º clique após logar, o banco pode
+    // estar "acordando" e a 1ª consulta volta vazia. Só troca de tela quando
+    // os dados chegam — assim o evento nunca abre em branco.
+    let data = null, error = null;
+    for (let tent = 0; tent < 3; tent++) {
+      const r = await sb.from('events').select('*').eq('id', id).single();
+      data = r.data; error = r.error;
+      if (data && !error) break;
+      await new Promise(res => setTimeout(res, 400));
+    }
+    if (error || !data) { toast('Não consegui abrir o evento agora. Tente de novo.', 'erro'); return; }
 
-  const { data, error } = await sb
-    .from('events')
-    .select('*')
-    .eq('id', id)
-    .single();
+    eventoAtual = data;
+    tipoAtual   = data.tipo_evento || 'casamento';
 
-  if (error || !data) { toast('Erro ao carregar evento.', 'erro'); return; }
+    document.getElementById('tela-lista').classList.remove('active');
+    document.getElementById('tela-evento').classList.add('active');
+    window.scrollTo({ top: 0 });
 
-  eventoAtual = data;
-  tipoAtual   = data.tipo_evento || 'casamento';
+    preencherCampos(data);
+    aplicarConfigTipo();
+    document.getElementById('status-select').value = data.status || 'novo';
+    document.getElementById('evento-nome-header').value = data.nomes || '';
 
-  preencherCampos(data);
-  aplicarConfigTipo();
-  document.getElementById('status-select').value = data.status || 'novo';
-  document.getElementById('evento-nome-header').value = data.nomes || '';
+    // Botão "Ver orçamento" — só aparece se o evento tiver um orçamento vinculado
+    const btnOrc = document.getElementById('btn-ver-orcamento');
+    btnOrc.style.display = orcamentoDoEvento(data) ? '' : 'none';
 
-  // Botão "Ver orçamento" — só aparece se o evento tiver um orçamento vinculado
-  const btnOrc = document.getElementById('btn-ver-orcamento');
-  btnOrc.style.display = orcamentoDoEvento(data) ? '' : 'none';
+    // Carregar aba ativa (padrão = descritivo)
+    goAba('descritivo', document.querySelector('.aba[data-aba="descritivo"]'));
+    carregarDescritivo();
 
-  // Carregar aba ativa (padrão = descritivo)
-  goAba('descritivo', document.querySelector('.aba[data-aba="descritivo"]'));
-  carregarDescritivo();
-
-  // Carregar financeiro em background
-  await Promise.all([
-    carregarItensOrcamento(),
-    carregarItensInterno()
-  ]);
+    // Carregar financeiro em background
+    await Promise.all([
+      carregarItensOrcamento(),
+      carregarItensInterno()
+    ]);
+  } finally {
+    _abrindoEvento = false;
+  }
 }
 
 function abrirOrcamentoExterno() {
