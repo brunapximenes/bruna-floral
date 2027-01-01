@@ -139,9 +139,6 @@ function renderPedidoFlores() {
     const ehExtra = doDesc.indexOf(a) < 0;
     blocos += _blocoAmbienteHTML(a, ehExtra);
   });
-  // Bloco "A distribuir" (flores ainda sem ambiente)
-  if (_floresSemAmbiente().length) blocos += _blocoDistribuirHTML();
-
   if (!blocos) {
     blocos = '<div class="pf-vazio">Este evento ainda não tem ambientes. Os ambientes vêm dos <strong>subtítulos do descritivo</strong> — crie um subtítulo lá, ou use "➕ Adicionar ambiente" abaixo.</div>';
   }
@@ -177,6 +174,8 @@ function _floresDistintas() {
    No fim há um campo aberto: digita e tecla ENTER para ir somando flores (sem
    botão). Flor nova nasce "A distribuir" até você colocá-la num ambiente. */
 let _pfFocarAdd = false;
+let _pfSelModo = false;          // modo "selecionar flores"
+let _pfSel = new Set();          // nomes de flores marcadas
 
 function renderTodasFlores() {
   const box = document.getElementById('pf-todas');
@@ -186,10 +185,12 @@ function renderTodasFlores() {
 
   const rows = itens.map(o => {
     const l = o.l, idx = o.i;
+    const nome = (l.flor || '').trim();
     const q = _qtdTotalFlor(l);
     const preco = (l.preco != null && l.preco !== '' && l.preco !== 0) ? l.preco : '';
     const tot = _rowTotalFlor(l);
     return '<div class="pf-todas-row" data-idx="' + idx + '">' +
+      (_pfSelModo ? '<input type="checkbox" class="pf-todas-chk" data-nome="' + _esc(nome) + '"' + (_pfSel.has(nome) ? ' checked' : '') + '>' : '') +
       '<input class="pf-in pf-todas-nome" value="' + _esc(l.flor || '') + '" data-idx="' + idx + '">' +
       '<select class="pf-in pf-todas-forn" data-idx="' + idx + '">' + _fornOpcoes(l.fornecedor) + '</select>' +
       '<button class="pf-todas-locais" title="Ver em quais ambientes esta flor está e as quantidades" data-idx="' + idx + '">📍</button>' +
@@ -212,10 +213,11 @@ function renderTodasFlores() {
       (nomes.length ? '<span class="pf-todas-btns">' +
         '<button class="add-btn pf-todas-ordenar" title="Organizar as flores em ordem alfabética">🔤 A–Z</button>' +
         '<button class="add-btn pf-todas-ordenar-forn" title="Agrupar as flores por fornecedor">🏷 Por fornecedor</button>' +
-        '<button class="add-btn pf-todas-copiar">📋 Copiar nomes</button>' +
+        '<button class="add-btn pf-todas-copiar">' + (_pfSelModo ? '📋 Copiar selecionadas (' + _pfSel.size + ')' : '📋 Copiar nomes') + '</button>' +
+        '<button class="add-btn pf-todas-selecionar">' + (_pfSelModo ? '✕ Sair da seleção' : '☑ Selecionar') + '</button>' +
       '</span>' : '') +
     '</div>' +
-    '<div class="pf-todas-row pf-todas-cabec"><span>Flor</span><span>Fornecedor</span><span></span><span class="pf-todas-q">Maços</span><span>Preço R$</span><span>Total</span><span></span></div>' +
+    '<div class="pf-todas-row pf-todas-cabec">' + (_pfSelModo ? '<span></span>' : '') + '<span>Flor</span><span>Fornecedor</span><span></span><span class="pf-todas-q">Maços</span><span>Preço R$</span><span>Total</span><span></span></div>' +
     '<div class="pf-todas-lista">' + rows + addRow + '</div>' +
     '<div class="pf-todas-dica">Digite uma flor e tecle <strong>Enter</strong> para adicionar a próxima embaixo. O <strong>📍</strong> ao lado mostra em quais ambientes a flor está e as quantidades. <strong>Maços</strong> = soma das quantidades; o <strong>preço</strong> vale pra flor em todos os ambientes.</div>';
 
@@ -233,8 +235,28 @@ function renderTodasFlores() {
       if (e.key === 'Enter') { e.preventDefault(); _todasAdicionar(add.value); }
     });
   }
+  box.classList.toggle('selmode', _pfSelModo);
+  box.querySelectorAll('.pf-todas-chk').forEach(el => {
+    el.onchange = () => {
+      const n = el.dataset.nome;
+      if (el.checked) _pfSel.add(n); else _pfSel.delete(n);
+      const cp2 = box.querySelector('.pf-todas-copiar');
+      if (cp2) cp2.textContent = '📋 Copiar selecionadas (' + _pfSel.size + ')';
+    };
+  });
+  const selBtn = box.querySelector('.pf-todas-selecionar');
+  if (selBtn) selBtn.onclick = () => { _pfSelModo = !_pfSelModo; if (!_pfSelModo) _pfSel.clear(); renderTodasFlores(); };
+
   const cp = box.querySelector('.pf-todas-copiar');
-  if (cp) cp.onclick = () => _copiarTexto(nomes.join('\n'), nomes.length + ' flores copiadas ✓');
+  if (cp) cp.onclick = () => {
+    if (_pfSelModo) {
+      const sels = nomes.filter(n => _pfSel.has(n));
+      if (!sels.length) { toast('Marque ao menos uma flor para copiar.', 'erro'); return; }
+      _copiarTexto(sels.join('\n'), sels.length + (sels.length === 1 ? ' flor copiada ✓' : ' flores copiadas ✓'));
+    } else {
+      _copiarTexto(nomes.join('\n'), nomes.length + ' flores copiadas ✓');
+    }
+  };
   const ord = box.querySelector('.pf-todas-ordenar');
   if (ord) ord.onclick = ordenarFloresAZ;
   const ordF = box.querySelector('.pf-todas-ordenar-forn');
@@ -364,7 +386,7 @@ function pfFaRender() {
         '<input class="pf-in pf-fa-q" type="number" min="0" value="' + v + '" placeholder="qtd" data-amb="' + _esc(a) + '">' +
         '<button class="rm-btn pf-fa-del" title="Tirar esta flor deste ambiente" data-amb="' + _esc(a) + '">×</button>' +
       '</div>';
-    }).join('') : '<div class="pf-fa-vazio">Esta flor ainda não está em nenhum ambiente (está em "A distribuir"). Use "Adicionar em" abaixo.</div>';
+    }).join('') : '<div class="pf-fa-vazio">Esta flor ainda não está em nenhum ambiente. Use "Adicionar em" abaixo para colocá-la num.</div>';
   }
 
   // select: ambientes onde a flor AINDA não está
@@ -691,7 +713,7 @@ function addAmbienteExtra() {
 function removerAmbienteExtra(amb) {
   if (!amb) return;
   const tem = _floresDoAmbiente(amb).length;
-  if (tem && !confirm('O ambiente "' + amb + '" tem flores lançadas. Remover mesmo assim? As flores que ficarem sem ambiente vão para "A distribuir".')) return;
+  if (tem && !confirm('O ambiente "' + amb + '" tem flores lançadas. Remover mesmo assim? As flores continuam na lista principal.')) return;
   pedidoFlores.ambientes_extra = (pedidoFlores.ambientes_extra || []).filter(a => a !== amb);
   (pedidoFlores.linhas || []).forEach(l => { if (l.qtds) delete l.qtds[amb]; });
   salvarPedidoFlores();
@@ -802,7 +824,7 @@ function pfFeRender() {
   if (!ehSemForn) {
     const selAmb = document.getElementById('pf-fe-amb');
     if (selAmb) {
-      selAmb.innerHTML = '<option value="">(sem ambiente — vai para "A distribuir")</option>' +
+      selAmb.innerHTML = '<option value="">(sem ambiente por enquanto — fica só na lista)</option>' +
         _ambientesAtivos().map(a => '<option value="' + _esc(a) + '">' + _esc(a) + '</option>').join('');
     }
     const ta = document.getElementById('pf-fe-txt');
