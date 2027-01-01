@@ -172,27 +172,54 @@ function _floresDistintas() {
   return seen;
 }
 
-/* Painel "Todas as flores do pedido": copiar a lista inteira (ou uma flor)
-   pra colar no "colar várias flores" de um ambiente. */
+/* Painel "Todas as flores do pedido": lista geral com total de maços (somatório
+   dos ambientes) e preço por flor (vale em todos os ambientes). Dá pra copiar
+   os nomes pra colar no "colar várias flores" de um ambiente. */
 function renderTodasFlores() {
   const box = document.getElementById('pf-todas');
   if (!box) return;
-  const nomes = _floresDistintas();
-  if (!nomes.length) { box.innerHTML = ''; return; }
-  const chips = nomes.map(n =>
-    '<span class="pf-todas-chip" data-nome="' + _esc(n) + '" title="Copiar esta flor">' + _esc(n) + '</span>').join('');
+  const itens = (pedidoFlores.linhas || []).map((l, i) => ({ l, i })).filter(o => (o.l.flor || '').trim());
+  if (!itens.length) { box.innerHTML = ''; return; }
+  const nomes = itens.map(o => (o.l.flor || '').trim());
+
+  const rows = itens.map(o => {
+    const l = o.l, idx = o.i;
+    const q = _qtdTotalFlor(l);
+    const preco = (l.preco != null && l.preco !== '' && l.preco !== 0) ? l.preco : '';
+    const tot = _rowTotalFlor(l);
+    return '<tr>' +
+      '<td class="pf-todas-nome" data-nome="' + _esc(l.flor || '') + '" title="Copiar esta flor">' + _esc(l.flor || '') + '</td>' +
+      '<td class="pf-todas-q" data-idx="' + idx + '">' + (q || '—') + '</td>' +
+      '<td class="pf-todas-preco-c"><input class="pf-in pf-todas-preco" type="number" min="0" step="0.01" value="' + preco + '" placeholder="0,00" data-idx="' + idx + '"></td>' +
+      '<td class="pf-todas-total" data-idx="' + idx + '">' + (tot > 0 ? fmt(tot) : '—') + '</td>' +
+    '</tr>';
+  }).join('');
+
   box.innerHTML =
     '<div class="pf-todas-head">' +
-      '<span class="pf-todas-tit">🌸 Todas as flores do pedido (' + nomes.length + ')</span>' +
-      '<button class="add-btn pf-todas-copiar">📋 Copiar todas</button>' +
+      '<span class="pf-todas-tit">🌸 Todas as flores do pedido (' + itens.length + ')</span>' +
+      '<button class="add-btn pf-todas-copiar">📋 Copiar nomes</button>' +
     '</div>' +
-    '<div class="pf-todas-chips">' + chips + '</div>' +
-    '<div class="pf-todas-dica">Clique numa flor para copiá-la, ou use "Copiar todas" e cole em <strong>"📋 colar várias flores"</strong> de um ambiente.</div>';
-  box.querySelectorAll('.pf-todas-chip').forEach(el => {
+    '<div class="pf-todas-tabwrap"><table class="pf-todas-tab">' +
+      '<thead><tr><th>Flor</th><th class="pf-todas-ch">Maços</th><th class="pf-todas-ch">Preço R$</th><th class="pf-todas-ch">Total</th></tr></thead>' +
+      '<tbody>' + rows + '</tbody>' +
+    '</table></div>' +
+    '<div class="pf-todas-dica">Clique no nome de uma flor para copiá-la, ou "Copiar nomes" e cole em <strong>"📋 colar várias flores"</strong> de um ambiente. <strong>Maços</strong> = soma das quantidades nos ambientes. O <strong>preço</strong> vale pra flor em todos os ambientes.</div>';
+
+  box.querySelectorAll('.pf-todas-nome').forEach(el => {
     el.onclick = () => _copiarTexto(el.dataset.nome, '"' + el.dataset.nome + '" copiada ✓');
   });
+  box.querySelectorAll('.pf-todas-preco').forEach(el => el.addEventListener('input', _onTodasPreco));
   const cp = box.querySelector('.pf-todas-copiar');
   if (cp) cp.onclick = () => _copiarTexto(nomes.join('\n'), nomes.length + ' flores copiadas ✓');
+}
+
+function _onTodasPreco(e) {
+  const l = pedidoFlores.linhas[+e.target.dataset.idx];
+  if (!l) return;
+  l.preco = parseFloat(e.target.value) || 0;
+  _pfLiveTotais();
+  _salvarPedidoFloresDebounce();
 }
 
 /* Opções do <select> de fornecedor, com o valor atual selecionado */
@@ -243,7 +270,7 @@ function _blocoAmbienteHTML(amb, ehExtra) {
         '<button class="pf-colar-btn" data-amb="' + _esc(amb) + '">Adicionar todas a este ambiente</button>' +
       '</div>' +
     '</div>' +
-    '<div class="pf-bloco-rodape">Hastes: ' + _qtdAmbiente(amb) + '</div>' +
+    '<div class="pf-bloco-rodape">Maços: ' + _qtdAmbiente(amb) + '</div>' +
   '</div>';
 }
 
@@ -395,7 +422,16 @@ function _pfLiveTotais() {
   if (!cont) return;
   cont.querySelectorAll('.pf-bloco[data-amb]').forEach(b => {
     const rod = b.querySelector('.pf-bloco-rodape');
-    if (rod) rod.textContent = 'Hastes: ' + _qtdAmbiente(b.dataset.amb);
+    if (rod) rod.textContent = 'Maços: ' + _qtdAmbiente(b.dataset.amb);
+  });
+  // mantém a tabela "Todas as flores" em dia sem re-renderizar (não perde o foco)
+  cont.querySelectorAll('.pf-todas-q[data-idx]').forEach(c => {
+    const l = pedidoFlores.linhas[+c.dataset.idx];
+    if (l) { const q = _qtdTotalFlor(l); c.textContent = q || '—'; }
+  });
+  cont.querySelectorAll('.pf-todas-total[data-idx]').forEach(c => {
+    const l = pedidoFlores.linhas[+c.dataset.idx];
+    if (l) { const t = _rowTotalFlor(l); c.textContent = t > 0 ? fmt(t) : '—'; }
   });
 }
 
