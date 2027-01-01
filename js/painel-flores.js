@@ -208,7 +208,10 @@ function renderTodasFlores() {
   box.innerHTML =
     '<div class="pf-todas-head">' +
       '<span class="pf-todas-tit">🌸 Todas as flores do pedido (' + itens.length + ')</span>' +
-      (nomes.length ? '<button class="add-btn pf-todas-copiar">📋 Copiar nomes</button>' : '') +
+      (nomes.length ? '<span class="pf-todas-btns">' +
+        '<button class="add-btn pf-todas-ordenar" title="Organizar a lista em ordem alfabética">🔤 A–Z</button>' +
+        '<button class="add-btn pf-todas-copiar">📋 Copiar nomes</button>' +
+      '</span>' : '') +
     '</div>' +
     '<div class="pf-todas-row pf-todas-cabec"><span>Flor</span><span></span><span class="pf-todas-q">Maços</span><span>Preço R$</span><span>Total</span><span></span></div>' +
     '<div class="pf-todas-lista">' + rows + addRow + '</div>' +
@@ -229,8 +232,19 @@ function renderTodasFlores() {
   }
   const cp = box.querySelector('.pf-todas-copiar');
   if (cp) cp.onclick = () => _copiarTexto(nomes.join('\n'), nomes.length + ' flores copiadas ✓');
+  const ord = box.querySelector('.pf-todas-ordenar');
+  if (ord) ord.onclick = ordenarFloresAZ;
 
   if (_pfFocarAdd && add) { add.focus(); _pfFocarAdd = false; }
+}
+
+/* Reorganiza a lista principal em ordem alfabética (ignora acento/maiúscula) */
+function ordenarFloresAZ() {
+  pedidoFlores.linhas.sort((a, b) =>
+    (a.flor || '').localeCompare((b.flor || ''), 'pt', { sensitivity: 'base', numeric: true }));
+  salvarPedidoFlores();
+  renderPedidoFlores();
+  toast('Flores organizadas de A a Z ✓');
 }
 
 function _todasAdicionar(nome) {
