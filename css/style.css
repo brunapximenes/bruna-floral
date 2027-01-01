@@ -810,6 +810,7 @@ body {
 .pf-chip-semforn { background:#fbefe3; }
 .pf-chip-semforn:hover { background:#f6e2cf; }
 .pf-abrir-forn { font-size:13px; padding:5px 8px; border:1px solid #d9d2c6; border-radius:8px; background:#fff; }
+.pf-fornbar-gerir { margin:0 !important; width:auto !important; }
 .pf-vazio { padding:20px; background:#faf7f2; border-radius:10px; color:#6b6b6b; font-size:14px; }
 
 /* Painel "Todas as flores do pedido" */

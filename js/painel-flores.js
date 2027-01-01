@@ -542,11 +542,14 @@ function renderFornbar() {
   bar.innerHTML =
     '<span class="pf-fornbar-lbl">Fornecedores:</span>' +
     (chips || '<span class="pf-chip pf-chip-vazio">nenhum ainda</span>') +
-    sel;
+    sel +
+    '<button class="add-btn pf-fornbar-gerir" title="Cadastrar, renomear ou remover fornecedores">⚙ Cadastrar fornecedores</button>';
 
   bar.querySelectorAll('.pf-chip-click').forEach(el => { el.onclick = () => abrirFornHub(el.dataset.forn); });
   const abrir = bar.querySelector('.pf-abrir-forn');
   if (abrir) abrir.onchange = () => { const v = abrir.value; abrir.value = ''; if (v) abrirFornHub(v); };
+  const gerir = bar.querySelector('.pf-fornbar-gerir');
+  if (gerir) gerir.onclick = abrirFornPopup;
 }
 
 /* ── BINDINGS DOS BLOCOS (sem re-render a cada tecla) ───────── */
