@@ -172,14 +172,16 @@ function _floresDistintas() {
   return seen;
 }
 
-/* Painel "Todas as flores do pedido": lista geral com total de maços (somatório
-   dos ambientes) e preço por flor (vale em todos os ambientes). Dá pra copiar
-   os nomes pra colar no "colar várias flores" de um ambiente. */
+/* Painel "Todas as flores do pedido": lista vertical. Cada flor é uma linha com
+   total de maços (somatório dos ambientes) e preço (vale em todos os ambientes).
+   No fim há um campo aberto: digita e tecla ENTER para ir somando flores (sem
+   botão). Flor nova nasce "A distribuir" até você colocá-la num ambiente. */
+let _pfFocarAdd = false;
+
 function renderTodasFlores() {
   const box = document.getElementById('pf-todas');
   if (!box) return;
   const itens = (pedidoFlores.linhas || []).map((l, i) => ({ l, i })).filter(o => (o.l.flor || '').trim());
-  if (!itens.length) { box.innerHTML = ''; return; }
   const nomes = itens.map(o => (o.l.flor || '').trim());
 
   const rows = itens.map(o => {
@@ -187,31 +189,85 @@ function renderTodasFlores() {
     const q = _qtdTotalFlor(l);
     const preco = (l.preco != null && l.preco !== '' && l.preco !== 0) ? l.preco : '';
     const tot = _rowTotalFlor(l);
-    return '<tr>' +
-      '<td class="pf-todas-nome" data-nome="' + _esc(l.flor || '') + '" title="Copiar esta flor">' + _esc(l.flor || '') + '</td>' +
-      '<td class="pf-todas-q" data-idx="' + idx + '">' + (q || '—') + '</td>' +
-      '<td class="pf-todas-preco-c"><input class="pf-in pf-todas-preco" type="number" min="0" step="0.01" value="' + preco + '" placeholder="0,00" data-idx="' + idx + '"></td>' +
-      '<td class="pf-todas-total" data-idx="' + idx + '">' + (tot > 0 ? fmt(tot) : '—') + '</td>' +
-    '</tr>';
+    return '<div class="pf-todas-row" data-idx="' + idx + '">' +
+      '<input class="pf-in pf-todas-nome" value="' + _esc(l.flor || '') + '" data-idx="' + idx + '">' +
+      '<span class="pf-todas-q" data-idx="' + idx + '">' + (q || '—') + '</span>' +
+      '<input class="pf-in pf-todas-preco" type="number" min="0" step="0.01" value="' + preco + '" placeholder="0,00" data-idx="' + idx + '">' +
+      '<span class="pf-todas-total" data-idx="' + idx + '">' + (tot > 0 ? fmt(tot) : '—') + '</span>' +
+      '<button class="rm-btn pf-todas-del" title="Remover esta flor do pedido" data-idx="' + idx + '">×</button>' +
+    '</div>';
   }).join('');
+
+  const addRow =
+    '<div class="pf-todas-row pf-todas-addrow">' +
+      '<input class="pf-in pf-todas-add" placeholder="+ nova flor — tecle Enter para adicionar e seguir digitando">' +
+      '<span></span><span></span><span></span><span></span>' +
+    '</div>';
 
   box.innerHTML =
     '<div class="pf-todas-head">' +
       '<span class="pf-todas-tit">🌸 Todas as flores do pedido (' + itens.length + ')</span>' +
-      '<button class="add-btn pf-todas-copiar">📋 Copiar nomes</button>' +
+      (nomes.length ? '<button class="add-btn pf-todas-copiar">📋 Copiar nomes</button>' : '') +
     '</div>' +
-    '<div class="pf-todas-tabwrap"><table class="pf-todas-tab">' +
-      '<thead><tr><th>Flor</th><th class="pf-todas-ch">Maços</th><th class="pf-todas-ch">Preço R$</th><th class="pf-todas-ch">Total</th></tr></thead>' +
-      '<tbody>' + rows + '</tbody>' +
-    '</table></div>' +
-    '<div class="pf-todas-dica">Clique no nome de uma flor para copiá-la, ou "Copiar nomes" e cole em <strong>"📋 colar várias flores"</strong> de um ambiente. <strong>Maços</strong> = soma das quantidades nos ambientes. O <strong>preço</strong> vale pra flor em todos os ambientes.</div>';
+    '<div class="pf-todas-row pf-todas-cabec"><span>Flor</span><span class="pf-todas-q">Maços</span><span>Preço R$</span><span>Total</span><span></span></div>' +
+    '<div class="pf-todas-lista">' + rows + addRow + '</div>' +
+    '<div class="pf-todas-dica">Digite uma flor e tecle <strong>Enter</strong> para adicionar a próxima embaixo. <strong>Maços</strong> = soma das quantidades nos ambientes; o <strong>preço</strong> vale pra flor em todos eles. Use "Copiar nomes" para colar num ambiente.</div>';
 
   box.querySelectorAll('.pf-todas-nome').forEach(el => {
-    el.onclick = () => _copiarTexto(el.dataset.nome, '"' + el.dataset.nome + '" copiada ✓');
+    el.addEventListener('blur', _onTodasNomeBlur);
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const a = box.querySelector('.pf-todas-add'); if (a) a.focus(); } });
   });
   box.querySelectorAll('.pf-todas-preco').forEach(el => el.addEventListener('input', _onTodasPreco));
+  box.querySelectorAll('.pf-todas-del').forEach(el => { el.onclick = () => _todasRemover(+el.dataset.idx); });
+  const add = box.querySelector('.pf-todas-add');
+  if (add) {
+    add.addEventListener('keydown', e => {
+      if (e.key === 'Enter') { e.preventDefault(); _todasAdicionar(add.value); }
+    });
+  }
   const cp = box.querySelector('.pf-todas-copiar');
   if (cp) cp.onclick = () => _copiarTexto(nomes.join('\n'), nomes.length + ' flores copiadas ✓');
+
+  if (_pfFocarAdd && add) { add.focus(); _pfFocarAdd = false; }
+}
+
+function _todasAdicionar(nome) {
+  nome = _capPrimeira(nome);
+  if (!nome) return;
+  if (_acharFlorPorNome(nome)) { toast('"' + nome + '" já está na lista.', 'erro'); return; }
+  pedidoFlores.linhas.push({ flor: nome, fornecedor: '', qtds: {}, preco: 0 });
+  salvarPedidoFlores();
+  _pfFocarAdd = true;       // volta o cursor pro campo de adicionar
+  renderPedidoFlores();
+}
+
+function _todasRemover(idx) {
+  const l = pedidoFlores.linhas[idx];
+  if (!l) return;
+  if (_qtdTotalFlor(l) > 0 && !confirm('Remover "' + (l.flor || 'esta flor') + '" do pedido? Ela tem quantidades lançadas em ambiente(s).')) return;
+  pedidoFlores.linhas.splice(idx, 1);
+  salvarPedidoFlores();
+  renderPedidoFlores();
+}
+
+function _onTodasNomeBlur(e) {
+  const idx = +e.target.dataset.idx;
+  const l = pedidoFlores.linhas[idx];
+  if (!l) return;
+  const cap = _capPrimeira(e.target.value);
+  // nome apagado numa flor sem ambiente → remove a flor (evita "fantasma")
+  if (!cap && (!l.qtds || Object.keys(l.qtds).length === 0)) {
+    pedidoFlores.linhas.splice(idx, 1);
+    salvarPedidoFlores();
+    renderPedidoFlores();
+    return;
+  }
+  l.flor = cap;
+  e.target.value = cap;
+  // a mesma flor pode aparecer nos blocos de ambiente → sincroniza
+  const cont = document.getElementById('pag-flores-conteudo');
+  if (cont) cont.querySelectorAll('.pf-fl-nome[data-idx="' + idx + '"]').forEach(inp => { inp.value = cap; });
+  _salvarPedidoFloresDebounce();
 }
 
 function _onTodasPreco(e) {
