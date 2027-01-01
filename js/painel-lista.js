@@ -20,25 +20,45 @@ async function carregarLista() {
   const container = document.getElementById('lista-eventos');
   container.innerHTML = '<p style="color:var(--texto2);padding:20px 0">Carregando eventos...</p>';
 
-  const { data, error } = await sb
-    .from('events')
-    .select('id, nomes, telefone, tipo_evento, data_evento, status, created_at, num_convidados, local_evento')
-    .neq('status', 'arquivado')
-    .order('created_at', { ascending: false });
+  // Tenta carregar; se falhar, costuma ser o token do login vencido (não o banco
+  // pausado). Então renova a sessão e tenta de novo, algumas vezes.
+  let data = null, error = null;
+  for (let tent = 0; tent < 3; tent++) {
+    const r = await sb
+      .from('events')
+      .select('id, nomes, telefone, tipo_evento, data_evento, status, created_at, num_convidados, local_evento')
+      .neq('status', 'arquivado')
+      .order('created_at', { ascending: false });
+    data = r.data; error = r.error;
+    if (!error && data) break;
+    await garantirSessao();                          // renova o login
+    await new Promise(res => setTimeout(res, 500));
+  }
 
   if (error || !data) {
-    container.innerHTML = `
+    // É sessão expirada (token) ou banco fora do ar? Mostra a mensagem certa.
+    let temSessao = false;
+    try { const s = await sb.auth.getSession(); temSessao = !!(s && s.data && s.data.session); } catch (_) {}
+
+    container.innerHTML = temSessao ? `
       <div style="background:#fff;border:1px solid #f3d0cd;border-radius:10px;padding:24px 20px;max-width:480px;">
         <p style="font-weight:500;color:#b8706a;margin-bottom:8px;">Não foi possível carregar os eventos</p>
         <p style="font-size:13px;color:#888;line-height:1.6;margin-bottom:16px;">
-          O banco de dados provavelmente está <strong>pausado</strong> por inatividade.<br>
-          Acesse <a href="https://supabase.com" target="_blank" style="color:#3d5a47;">supabase.com</a>,
-          abra o projeto e clique em <strong>Restore project</strong>.<br>
-          Após restaurar, clique em "Tentar novamente" abaixo.
+          O servidor pode estar reativando. Aguarde alguns segundos e clique em "Tentar novamente".
         </p>
         <button onclick="carregarLista()"
           style="background:#3d5a47;color:#fff;border:none;padding:9px 20px;border-radius:8px;cursor:pointer;font-family:'Jost',sans-serif;font-size:13px;">
           Tentar novamente
+        </button>
+      </div>` : `
+      <div style="background:#fff;border:1px solid #f3d0cd;border-radius:10px;padding:24px 20px;max-width:480px;">
+        <p style="font-weight:500;color:#b8706a;margin-bottom:8px;">Sua sessão expirou</p>
+        <p style="font-size:13px;color:#888;line-height:1.6;margin-bottom:16px;">
+          Por segurança, o login expira de tempos em tempos. É só entrar de novo — seus dados estão todos salvos.
+        </p>
+        <button onclick="location.reload()"
+          style="background:#3d5a47;color:#fff;border:none;padding:9px 20px;border-radius:8px;cursor:pointer;font-family:'Jost',sans-serif;font-size:13px;">
+          Entrar novamente
         </button>
       </div>`;
     return;

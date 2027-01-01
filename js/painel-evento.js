@@ -45,6 +45,7 @@ async function abrirEvento(id) {
       const r = await sb.from('events').select('*').eq('id', id).single();
       data = r.data; error = r.error;
       if (data && !error) break;
+      if (typeof garantirSessao === 'function') await garantirSessao();   // token vencido?
       await new Promise(res => setTimeout(res, 400));
     }
     if (error || !data) { toast('Não consegui abrir o evento agora. Tente de novo.', 'erro'); return; }
