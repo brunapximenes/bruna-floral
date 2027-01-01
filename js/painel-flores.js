@@ -21,7 +21,6 @@ let pedidoFlores = { linhas: [], ambientes_extra: [] };
 let fornecedoresFlores = [];      // [{id, nome, ordem}]
 let _ambientesRender = [];        // nomes dos ambientes na ordem renderizada
 let _pfTimer = null;
-let _pfBlocosAberto = true;       // seção de ambientes aberta/recolhida
 const PF_SEM_FORN = '(sem fornecedor)';
 
 function _esc(s) {
@@ -44,6 +43,7 @@ async function carregarPedidoFlores() {
   if (!Array.isArray(pedidoFlores.linhas)) pedidoFlores.linhas = [];
   if (!Array.isArray(pedidoFlores.ambientes_extra)) pedidoFlores.ambientes_extra = [];
   if (!Array.isArray(pedidoFlores.ambientes_ordem)) pedidoFlores.ambientes_ordem = [];
+  if (!Array.isArray(pedidoFlores.ambientes_recolhidos)) pedidoFlores.ambientes_recolhidos = [];
   _verificarAmbientesOrfaos();
   renderPedidoFlores();
 }
@@ -158,11 +158,7 @@ function renderPedidoFlores() {
     '<div class="metrics" id="pf-metrics"></div>' +
     '<div class="pf-fornbar" id="pf-fornbar"></div>' +
     '<div class="pf-todas" id="pf-todas"></div>' +
-    '<div class="pf-blocos-head" title="Recolher / abrir os ambientes">' +
-      '<button class="pf-blocos-toggle">' + (_pfBlocosAberto ? '▾' : '▸') + '</button>' +
-      '<span class="pf-blocos-tit">Ambientes</span>' +
-    '</div>' +
-    '<div class="pf-blocos" id="pf-blocos"' + (_pfBlocosAberto ? '' : ' style="display:none"') + '>' + blocos + '</div>' +
+    '<div class="pf-blocos" id="pf-blocos">' + blocos + '</div>' +
     '<div class="pf-acoes">' +
       '<button class="add-btn" onclick="addAmbienteExtra()">➕ Adicionar ambiente</button>' +
       '<button class="add-btn" onclick="abrirFornPopup()">⚙ Gerir fornecedores</button>' +
@@ -472,8 +468,10 @@ function _blocoAmbienteHTML(amb, ehExtra) {
   const flores = _floresDoAmbiente(amb);
   const linhas = flores.map(o => _florRowHTML(o, amb)).join('') ||
     '<div class="pf-bloco-vazio">Nenhuma flor ainda. Adicione abaixo.</div>';
-  return '<div class="pf-bloco" data-amb="' + _esc(amb) + '">' +
+  const recolhido = (pedidoFlores.ambientes_recolhidos || []).indexOf(amb) >= 0;
+  return '<div class="pf-bloco' + (recolhido ? ' pf-bloco-recolhido' : '') + '" data-amb="' + _esc(amb) + '">' +
     '<div class="pf-bloco-head" data-amb="' + _esc(amb) + '" title="Arraste para reposicionar o ambiente">' +
+      '<button class="pf-bloco-toggle" data-amb="' + _esc(amb) + '" title="Recolher / abrir este ambiente">' + (recolhido ? '▸' : '▾') + '</button>' +
       '<span class="pf-bloco-grip" aria-hidden="true">⠿</span>' +
       '<span class="pf-bloco-tit">' + _esc(amb) + '</span>' +
       '<span class="pf-bloco-acoes">' +
@@ -481,19 +479,21 @@ function _blocoAmbienteHTML(amb, ehExtra) {
         (ehExtra ? '<button class="pf-amb-del" title="Remover este ambiente extra" data-amb="' + _esc(amb) + '">🗑</button>' : '') +
       '</span>' +
     '</div>' +
-    '<div class="pf-bloco-flores">' + linhas + '</div>' +
-    '<div class="pf-bloco-add">' +
-      '<div class="pf-add-linha">' +
-        '<input class="pf-in pf-add-nome" placeholder="+ nova flor" data-amb="' + _esc(amb) + '">' +
-        '<button class="pf-add-btn" data-amb="' + _esc(amb) + '">+</button>' +
+    '<div class="pf-bloco-corpo"' + (recolhido ? ' style="display:none"' : '') + '>' +
+      '<div class="pf-bloco-flores">' + linhas + '</div>' +
+      '<div class="pf-bloco-add">' +
+        '<div class="pf-add-linha">' +
+          '<input class="pf-in pf-add-nome" placeholder="+ nova flor" data-amb="' + _esc(amb) + '">' +
+          '<button class="pf-add-btn" data-amb="' + _esc(amb) + '">+</button>' +
+        '</div>' +
+        '<span class="pf-colar-tgl" data-amb="' + _esc(amb) + '">📋 colar várias flores</span>' +
+        '<div class="pf-colar-box" style="display:none">' +
+          '<textarea class="pf-colar-txt" placeholder="Uma flor por linha"></textarea>' +
+          '<button class="pf-colar-btn" data-amb="' + _esc(amb) + '">Adicionar todas a este ambiente</button>' +
+        '</div>' +
       '</div>' +
-      '<span class="pf-colar-tgl" data-amb="' + _esc(amb) + '">📋 colar várias flores</span>' +
-      '<div class="pf-colar-box" style="display:none">' +
-        '<textarea class="pf-colar-txt" placeholder="Uma flor por linha"></textarea>' +
-        '<button class="pf-colar-btn" data-amb="' + _esc(amb) + '">Adicionar todas a este ambiente</button>' +
-      '</div>' +
+      '<div class="pf-bloco-rodape">Maços: ' + _qtdAmbiente(amb) + '</div>' +
     '</div>' +
-    '<div class="pf-bloco-rodape">Maços: ' + _qtdAmbiente(amb) + '</div>' +
   '</div>';
 }
 
@@ -598,17 +598,28 @@ function _bindBlocos(cont) {
   cont.querySelectorAll('.pf-dist-mover').forEach(el => {
     el.onchange = () => { if (el.value) moverFlorParaAmbiente(+el.dataset.idx, el.value); };
   });
-  // recolher / abrir a seção de ambientes
-  const head = cont.querySelector('.pf-blocos-head');
-  if (head) head.onclick = () => {
-    _pfBlocosAberto = !_pfBlocosAberto;
-    const grid = document.getElementById('pf-blocos');
-    if (grid) grid.style.display = _pfBlocosAberto ? '' : 'none';
-    const t = head.querySelector('.pf-blocos-toggle');
-    if (t) t.textContent = _pfBlocosAberto ? '▾' : '▸';
-  };
+  // recolher / abrir cada ambiente individualmente
+  cont.querySelectorAll('.pf-bloco-toggle').forEach(el => { el.onclick = e => { e.stopPropagation(); _toggleRecolherAmbiente(el.dataset.amb); }; });
   // arrastar os cabeçalhos dos blocos para reposicionar os ambientes
   cont.querySelectorAll('.pf-bloco-head[data-amb]').forEach(h => _pfArmarArraste(h));
+}
+
+/* Recolhe/abre um ambiente (só o nome fica visível quando recolhido) */
+function _toggleRecolherAmbiente(amb) {
+  if (!amb) return;
+  const lista = pedidoFlores.ambientes_recolhidos || (pedidoFlores.ambientes_recolhidos = []);
+  const i = lista.indexOf(amb);
+  const recolher = (i < 0);
+  if (recolher) lista.push(amb); else lista.splice(i, 1);
+  const bloco = document.querySelector('.pf-bloco[data-amb="' + (window.CSS && CSS.escape ? CSS.escape(amb) : amb) + '"]');
+  if (bloco) {
+    bloco.classList.toggle('pf-bloco-recolhido', recolher);
+    const corpo = bloco.querySelector('.pf-bloco-corpo');
+    if (corpo) corpo.style.display = recolher ? 'none' : '';
+    const t = bloco.querySelector('.pf-bloco-toggle');
+    if (t) t.textContent = recolher ? '▸' : '▾';
+  }
+  _salvarPedidoFloresDebounce();
 }
 
 /* ── ARRASTAR AMBIENTES (mouse + toque) ─────────────────────────
@@ -617,8 +628,8 @@ function _bindBlocos(cont) {
 let _pfDrag = null;
 function _pfArmarArraste(head) {
   head.addEventListener('pointerdown', e => {
-    // não iniciar arraste ao tocar nos botões de ação (📤 / 🗑)
-    if (e.target.closest('.pf-bloco-acoes')) return;
+    // não iniciar arraste ao tocar nos botões de ação (📤 / 🗑) nem na seta de recolher
+    if (e.target.closest('.pf-bloco-acoes') || e.target.closest('.pf-bloco-toggle')) return;
     if (e.button != null && e.button !== 0) return;
     const bloco = head.closest('.pf-bloco');
     const grid = document.getElementById('pf-blocos');

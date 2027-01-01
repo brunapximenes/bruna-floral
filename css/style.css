@@ -856,10 +856,6 @@ body {
 .pf-fa-add { display:flex; gap:8px; align-items:center; font-size:13px; margin-bottom:10px; }
 .pf-fa-add select { flex:1; }
 
-/* Cabeçalho recolher/abrir da seção de ambientes */
-.pf-blocos-head { display:flex; align-items:center; gap:8px; margin:6px 0 10px; cursor:pointer; user-select:none; }
-.pf-blocos-toggle { background:none; border:none; cursor:pointer; font-size:14px; color:#3d5a47; padding:2px 4px; line-height:1; }
-.pf-blocos-tit { font-weight:600; color:#3d5a47; font-size:14px; }
 /* Layout em colunas que "empacota" para cima (sem espaços fixos) */
 .pf-blocos { column-width:250px; column-gap:14px; }
 .pf-bloco { border:1px solid #e6e0d6; border-radius:12px; background:#fff; display:flex; flex-direction:column; overflow:hidden; width:100%; margin:0 0 14px; break-inside:avoid; -webkit-column-break-inside:avoid; page-break-inside:avoid; }
@@ -867,6 +863,9 @@ body {
 .pf-bloco.pf-arrastando { opacity:.55; outline:2px dashed #3d5a47; outline-offset:-2px; }
 body.pf-arraste-on { user-select:none; -webkit-user-select:none; cursor:grabbing; }
 .pf-bloco-head { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:10px 12px; background:#f3f8f4; border-bottom:1px solid #e6e0d6; cursor:grab; touch-action:none; }
+.pf-bloco-recolhido .pf-bloco-head { border-bottom:none; }
+.pf-bloco-toggle { background:none; border:none; cursor:pointer; font-size:13px; color:#3d5a47; padding:2px 4px; line-height:1; flex:none; }
+.pf-bloco-toggle:hover { background:#e0ebe3; border-radius:6px; }
 .pf-bloco-grip { color:#b7c4ba; font-size:13px; line-height:1; margin-right:2px; cursor:grab; }
 .pf-bloco-tit { font-weight:600; color:#3d5a47; font-size:14px; flex:1; }
 .pf-bloco-acoes { display:flex; gap:2px; align-items:center; }
