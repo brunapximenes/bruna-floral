@@ -604,12 +604,14 @@ function colarFloresAmbiente(amb, texto) {
   toast(nomes.length === 1 ? '1 flor adicionada ✓' : nomes.length + ' flores adicionadas ✓');
 }
 
-/* Tira a flor de UM ambiente; se ela não sobrar em nenhum, sai do pedido */
+/* Tira a flor de UM ambiente. NUNCA remove da lista principal, mesmo que ela
+   fique sem nenhum ambiente — nesse caso vai para "A distribuir" (ela pode
+   ainda entrar em outro lugar depois). Para tirar a flor do pedido inteiro,
+   use o × na lista "Todas as flores". */
 function removerFlorAmbiente(idx, amb) {
   const l = pedidoFlores.linhas[idx];
   if (!l) return;
   if (l.qtds) delete l.qtds[amb];
-  if (!l.qtds || Object.keys(l.qtds).length === 0) pedidoFlores.linhas.splice(idx, 1);
   salvarPedidoFlores();
   renderPedidoFlores();
 }
