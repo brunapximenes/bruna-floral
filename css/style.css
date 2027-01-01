@@ -819,10 +819,11 @@ body {
 .pf-todas-btns { display:flex; gap:6px; flex-wrap:wrap; }
 .pf-todas-copiar, .pf-todas-ordenar { margin:0 !important; width:auto !important; }
 .pf-todas-lista { display:flex; flex-direction:column; }
-.pf-todas-row { display:grid; grid-template-columns:1fr 30px 56px 88px 72px 22px; gap:8px; align-items:center; padding:3px 0; border-bottom:1px solid #f0ede8; }
+.pf-todas-row { display:grid; grid-template-columns:1fr 120px 28px 52px 82px 64px 20px; gap:8px; align-items:center; padding:3px 0; border-bottom:1px solid #f0ede8; }
 .pf-todas-cabec { padding:2px 0 5px; border-bottom:1px solid #e6e0d6; }
 .pf-todas-cabec span { font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:#8a8577; font-weight:600; }
-.pf-todas-cabec span:nth-child(3), .pf-todas-cabec span:nth-child(4), .pf-todas-cabec span:nth-child(5) { text-align:right; }
+.pf-todas-cabec span:nth-child(4), .pf-todas-cabec span:nth-child(5), .pf-todas-cabec span:nth-child(6) { text-align:right; }
+.pf-todas-forn { font-size:12px; padding:4px 6px; color:#555; min-width:0; }
 .pf-todas-locais { background:none; border:none; cursor:pointer; font-size:15px; padding:0; line-height:1; }
 .pf-todas-locais:hover { filter:brightness(1.1); transform:scale(1.12); }
 .pf-todas-nome { min-width:0; font-size:14px; }
@@ -834,8 +835,9 @@ body {
 .pf-todas-add { grid-column:1 / -1; font-size:14px; background:#fff; border:1px dashed #b8d0bf; }
 .pf-todas-add:focus { border-style:solid; }
 .pf-todas-dica { font-size:11.5px; color:#9a9486; margin-top:10px; }
-@media (max-width:480px) {
-  .pf-todas-row { grid-template-columns:1fr 26px 44px 70px 58px 20px; gap:5px; }
+@media (max-width:560px) {
+  .pf-todas-row { grid-template-columns:1fr 88px 22px 40px 64px 52px 18px; gap:5px; }
+  .pf-todas-forn { font-size:11px; padding:3px 4px; }
 }
 
 /* Popup "locais da flor" */

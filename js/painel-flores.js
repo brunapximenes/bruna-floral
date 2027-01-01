@@ -191,6 +191,7 @@ function renderTodasFlores() {
     const tot = _rowTotalFlor(l);
     return '<div class="pf-todas-row" data-idx="' + idx + '">' +
       '<input class="pf-in pf-todas-nome" value="' + _esc(l.flor || '') + '" data-idx="' + idx + '">' +
+      '<select class="pf-in pf-todas-forn" data-idx="' + idx + '">' + _fornOpcoes(l.fornecedor) + '</select>' +
       '<button class="pf-todas-locais" title="Ver em quais ambientes esta flor está e as quantidades" data-idx="' + idx + '">📍</button>' +
       '<span class="pf-todas-q" data-idx="' + idx + '">' + (q || '—') + '</span>' +
       '<input class="pf-in pf-todas-preco" type="number" min="0" step="0.01" value="' + preco + '" placeholder="0,00" data-idx="' + idx + '">' +
@@ -213,7 +214,7 @@ function renderTodasFlores() {
         '<button class="add-btn pf-todas-copiar">📋 Copiar nomes</button>' +
       '</span>' : '') +
     '</div>' +
-    '<div class="pf-todas-row pf-todas-cabec"><span>Flor</span><span></span><span class="pf-todas-q">Maços</span><span>Preço R$</span><span>Total</span><span></span></div>' +
+    '<div class="pf-todas-row pf-todas-cabec"><span>Flor</span><span>Fornecedor</span><span></span><span class="pf-todas-q">Maços</span><span>Preço R$</span><span>Total</span><span></span></div>' +
     '<div class="pf-todas-lista">' + rows + addRow + '</div>' +
     '<div class="pf-todas-dica">Digite uma flor e tecle <strong>Enter</strong> para adicionar a próxima embaixo. O <strong>📍</strong> ao lado mostra em quais ambientes a flor está e as quantidades. <strong>Maços</strong> = soma das quantidades; o <strong>preço</strong> vale pra flor em todos os ambientes.</div>';
 
@@ -221,6 +222,7 @@ function renderTodasFlores() {
     el.addEventListener('blur', _onTodasNomeBlur);
     el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const a = box.querySelector('.pf-todas-add'); if (a) a.focus(); } });
   });
+  box.querySelectorAll('.pf-todas-forn').forEach(el => el.addEventListener('change', _onTodasForn));
   box.querySelectorAll('.pf-todas-locais').forEach(el => { el.onclick = () => abrirFlorAmbientes(+el.dataset.idx); });
   box.querySelectorAll('.pf-todas-preco').forEach(el => el.addEventListener('input', _onTodasPreco));
   box.querySelectorAll('.pf-todas-del').forEach(el => { el.onclick = () => _todasRemover(+el.dataset.idx); });
@@ -292,6 +294,18 @@ function _onTodasPreco(e) {
   l.preco = parseFloat(e.target.value) || 0;
   _pfLiveTotais();
   _salvarPedidoFloresDebounce();
+}
+
+function _onTodasForn(e) {
+  const idx = +e.target.dataset.idx;
+  const l = pedidoFlores.linhas[idx];
+  if (!l) return;
+  l.fornecedor = e.target.value;
+  // sincroniza o fornecedor nos blocos de ambiente (mesma flor) + atualiza as etiquetas
+  const cont = document.getElementById('pag-flores-conteudo');
+  if (cont) cont.querySelectorAll('.pf-fl-forn[data-idx="' + idx + '"]').forEach(s => { s.value = e.target.value; });
+  renderFornbar();
+  salvarPedidoFlores();
 }
 
 /* ── POPUP "LOCAIS DA FLOR": ambientes onde a flor está + quantidades ─ */
@@ -559,9 +573,9 @@ function _onFlorForn(e) {
   const l = pedidoFlores.linhas[idx];
   if (!l) return;
   l.fornecedor = e.target.value;
-  // sincroniza o fornecedor nos outros blocos da mesma flor + atualiza as etiquetas
+  // sincroniza o fornecedor nos outros blocos e na lista principal (mesma flor) + etiquetas
   const cont = document.getElementById('pag-flores-conteudo');
-  if (cont) cont.querySelectorAll('.pf-fl-forn[data-idx="' + idx + '"]').forEach(s => { if (s !== e.target) s.value = e.target.value; });
+  if (cont) cont.querySelectorAll('.pf-fl-forn[data-idx="' + idx + '"], .pf-todas-forn[data-idx="' + idx + '"]').forEach(s => { if (s !== e.target) s.value = e.target.value; });
   renderFornbar();
   salvarPedidoFlores();
 }
