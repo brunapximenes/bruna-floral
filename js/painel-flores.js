@@ -21,6 +21,7 @@ let pedidoFlores = { linhas: [], ambientes_extra: [] };
 let fornecedoresFlores = [];      // [{id, nome, ordem}]
 let _ambientesRender = [];        // nomes dos ambientes na ordem renderizada
 let _pfTimer = null;
+let _pfBlocosAberto = true;       // seção de ambientes aberta/recolhida
 const PF_SEM_FORN = '(sem fornecedor)';
 
 function _esc(s) {
@@ -42,6 +43,7 @@ async function carregarPedidoFlores() {
   pedidoFlores = (pf && typeof pf === 'object' && !Array.isArray(pf)) ? pf : {};
   if (!Array.isArray(pedidoFlores.linhas)) pedidoFlores.linhas = [];
   if (!Array.isArray(pedidoFlores.ambientes_extra)) pedidoFlores.ambientes_extra = [];
+  if (!Array.isArray(pedidoFlores.ambientes_ordem)) pedidoFlores.ambientes_ordem = [];
   _verificarAmbientesOrfaos();
   renderPedidoFlores();
 }
@@ -64,10 +66,19 @@ function _ambientesDescritivo() {
   return res;
 }
 
-/* Ambientes ativos = subtítulos do descritivo + extras adicionados na planilha */
+/* Ambientes ativos = subtítulos do descritivo + extras adicionados na planilha.
+   A ordem segue "ambientes_ordem" (definida ao arrastar); ambientes novos
+   (subtítulos recém-criados) entram no fim até serem reposicionados. */
 function _ambientesAtivos() {
   const res = _ambientesDescritivo();
   (pedidoFlores.ambientes_extra || []).forEach(a => { if (res.indexOf(a) < 0) res.push(a); });
+  const ordem = pedidoFlores.ambientes_ordem || [];
+  res.sort((a, b) => {
+    let ia = ordem.indexOf(a), ib = ordem.indexOf(b);
+    if (ia < 0) ia = Infinity;
+    if (ib < 0) ib = Infinity;
+    return ia - ib;
+  });
   return res;
 }
 
@@ -147,7 +158,11 @@ function renderPedidoFlores() {
     '<div class="metrics" id="pf-metrics"></div>' +
     '<div class="pf-fornbar" id="pf-fornbar"></div>' +
     '<div class="pf-todas" id="pf-todas"></div>' +
-    '<div class="pf-blocos" id="pf-blocos">' + blocos + '</div>' +
+    '<div class="pf-blocos-head" title="Recolher / abrir os ambientes">' +
+      '<button class="pf-blocos-toggle">' + (_pfBlocosAberto ? '▾' : '▸') + '</button>' +
+      '<span class="pf-blocos-tit">Ambientes</span>' +
+    '</div>' +
+    '<div class="pf-blocos" id="pf-blocos"' + (_pfBlocosAberto ? '' : ' style="display:none"') + '>' + blocos + '</div>' +
     '<div class="pf-acoes">' +
       '<button class="add-btn" onclick="addAmbienteExtra()">➕ Adicionar ambiente</button>' +
       '<button class="add-btn" onclick="abrirFornPopup()">⚙ Gerir fornecedores</button>' +
@@ -458,7 +473,8 @@ function _blocoAmbienteHTML(amb, ehExtra) {
   const linhas = flores.map(o => _florRowHTML(o, amb)).join('') ||
     '<div class="pf-bloco-vazio">Nenhuma flor ainda. Adicione abaixo.</div>';
   return '<div class="pf-bloco" data-amb="' + _esc(amb) + '">' +
-    '<div class="pf-bloco-head">' +
+    '<div class="pf-bloco-head" data-amb="' + _esc(amb) + '" title="Arraste para reposicionar o ambiente">' +
+      '<span class="pf-bloco-grip" aria-hidden="true">⠿</span>' +
       '<span class="pf-bloco-tit">' + _esc(amb) + '</span>' +
       '<span class="pf-bloco-acoes">' +
         '<button class="pf-amb-view" title="Ver / enviar a lista deste ambiente" data-amb="' + _esc(amb) + '">📤</button>' +
@@ -582,6 +598,81 @@ function _bindBlocos(cont) {
   cont.querySelectorAll('.pf-dist-mover').forEach(el => {
     el.onchange = () => { if (el.value) moverFlorParaAmbiente(+el.dataset.idx, el.value); };
   });
+  // recolher / abrir a seção de ambientes
+  const head = cont.querySelector('.pf-blocos-head');
+  if (head) head.onclick = () => {
+    _pfBlocosAberto = !_pfBlocosAberto;
+    const grid = document.getElementById('pf-blocos');
+    if (grid) grid.style.display = _pfBlocosAberto ? '' : 'none';
+    const t = head.querySelector('.pf-blocos-toggle');
+    if (t) t.textContent = _pfBlocosAberto ? '▾' : '▸';
+  };
+  // arrastar os cabeçalhos dos blocos para reposicionar os ambientes
+  cont.querySelectorAll('.pf-bloco-head[data-amb]').forEach(h => _pfArmarArraste(h));
+}
+
+/* ── ARRASTAR AMBIENTES (mouse + toque) ─────────────────────────
+   Arraste livre (vertical e horizontal, pode mudar de coluna). Usa
+   pointer events para funcionar no computador e no tablet. */
+let _pfDrag = null;
+function _pfArmarArraste(head) {
+  head.addEventListener('pointerdown', e => {
+    // não iniciar arraste ao tocar nos botões de ação (📤 / 🗑)
+    if (e.target.closest('.pf-bloco-acoes')) return;
+    if (e.button != null && e.button !== 0) return;
+    const bloco = head.closest('.pf-bloco');
+    const grid = document.getElementById('pf-blocos');
+    if (!bloco || !grid) return;
+    _pfDrag = {
+      bloco, grid, head,
+      startX: e.clientX, startY: e.clientY,
+      ativo: false, ghost: null, pid: e.pointerId
+    };
+    try { head.setPointerCapture(e.pointerId); } catch (_) {}
+    head.addEventListener('pointermove', _pfArrasteMove);
+    head.addEventListener('pointerup', _pfArrasteFim);
+    head.addEventListener('pointercancel', _pfArrasteFim);
+  });
+}
+function _pfArrasteMove(e) {
+  const d = _pfDrag;
+  if (!d) return;
+  if (!d.ativo) {
+    if (Math.abs(e.clientX - d.startX) < 6 && Math.abs(e.clientY - d.startY) < 6) return;
+    d.ativo = true;
+    d.bloco.classList.add('pf-arrastando');
+    document.body.classList.add('pf-arraste-on');
+  }
+  e.preventDefault();
+  // descobre o bloco sob o dedo/ponteiro e reordena ao vivo
+  d.bloco.style.pointerEvents = 'none';
+  const alvoEl = document.elementFromPoint(e.clientX, e.clientY);
+  d.bloco.style.pointerEvents = '';
+  const alvo = alvoEl && alvoEl.closest ? alvoEl.closest('.pf-bloco') : null;
+  if (alvo && alvo !== d.bloco && alvo.parentElement === d.grid) {
+    const r = alvo.getBoundingClientRect();
+    const antes = (e.clientY < r.top + r.height / 2);
+    if (antes) d.grid.insertBefore(d.bloco, alvo);
+    else d.grid.insertBefore(d.bloco, alvo.nextSibling);
+  }
+}
+function _pfArrasteFim(e) {
+  const d = _pfDrag;
+  if (!d) return;
+  d.head.removeEventListener('pointermove', _pfArrasteMove);
+  d.head.removeEventListener('pointerup', _pfArrasteFim);
+  d.head.removeEventListener('pointercancel', _pfArrasteFim);
+  try { d.head.releasePointerCapture(d.pid); } catch (_) {}
+  _pfDrag = null;
+  document.body.classList.remove('pf-arraste-on');
+  if (!d.ativo) return;
+  d.bloco.classList.remove('pf-arrastando');
+  // grava a nova ordem a partir da ordem atual no DOM
+  const nova = [];
+  d.grid.querySelectorAll('.pf-bloco[data-amb]').forEach(b => { if (b.dataset.amb) nova.push(b.dataset.amb); });
+  pedidoFlores.ambientes_ordem = nova;
+  _ambientesRender = nova.slice();
+  salvarPedidoFlores();
 }
 
 function _onFlorNome(e) {
