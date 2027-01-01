@@ -818,10 +818,12 @@ body {
 .pf-todas-tit { font-size:13px; font-weight:600; color:#3d5a47; }
 .pf-todas-copiar { margin:0 !important; width:auto !important; }
 .pf-todas-lista { display:flex; flex-direction:column; }
-.pf-todas-row { display:grid; grid-template-columns:1fr 64px 92px 80px 24px; gap:8px; align-items:center; padding:3px 0; border-bottom:1px solid #f0ede8; }
+.pf-todas-row { display:grid; grid-template-columns:1fr 30px 56px 88px 72px 22px; gap:8px; align-items:center; padding:3px 0; border-bottom:1px solid #f0ede8; }
 .pf-todas-cabec { padding:2px 0 5px; border-bottom:1px solid #e6e0d6; }
 .pf-todas-cabec span { font-size:10.5px; text-transform:uppercase; letter-spacing:.04em; color:#8a8577; font-weight:600; }
-.pf-todas-cabec span:nth-child(2), .pf-todas-cabec span:nth-child(3), .pf-todas-cabec span:nth-child(4) { text-align:right; }
+.pf-todas-cabec span:nth-child(3), .pf-todas-cabec span:nth-child(4), .pf-todas-cabec span:nth-child(5) { text-align:right; }
+.pf-todas-locais { background:none; border:none; cursor:pointer; font-size:15px; padding:0; line-height:1; }
+.pf-todas-locais:hover { filter:brightness(1.1); transform:scale(1.12); }
 .pf-todas-nome { min-width:0; font-size:14px; }
 .pf-todas-q { text-align:right; color:#3d5a47; font-weight:600; white-space:nowrap; font-size:13px; }
 .pf-todas-preco { text-align:right; padding:4px 6px; font-size:13px; }
@@ -832,8 +834,19 @@ body {
 .pf-todas-add:focus { border-style:solid; }
 .pf-todas-dica { font-size:11.5px; color:#9a9486; margin-top:10px; }
 @media (max-width:480px) {
-  .pf-todas-row { grid-template-columns:1fr 48px 72px 64px 22px; gap:5px; }
+  .pf-todas-row { grid-template-columns:1fr 26px 44px 70px 58px 20px; gap:5px; }
 }
+
+/* Popup "locais da flor" */
+.pf-fa-box { max-width:440px; width:94%; max-height:90vh; display:flex; flex-direction:column; }
+.pf-fa-lista { margin:10px 0 14px; display:flex; flex-direction:column; gap:4px; overflow:auto; max-height:48vh; }
+.pf-fa-row { display:grid; grid-template-columns:1fr 72px 24px; gap:8px; align-items:center; padding:5px 0; border-bottom:1px solid #f0ede8; }
+.pf-fa-amb-nome { font-size:14px; color:#3d5a47; }
+.pf-fa-q { text-align:center; padding:4px 6px; }
+.pf-fa-del { padding:0; line-height:1; }
+.pf-fa-vazio { font-size:13px; color:#9a9486; font-style:italic; padding:6px 0; }
+.pf-fa-add { display:flex; gap:8px; align-items:center; font-size:13px; margin-bottom:10px; }
+.pf-fa-add select { flex:1; }
 
 .pf-blocos { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:14px; align-items:start; }
 .pf-bloco { border:1px solid #e6e0d6; border-radius:12px; background:#fff; display:flex; flex-direction:column; overflow:hidden; }

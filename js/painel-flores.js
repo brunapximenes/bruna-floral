@@ -191,6 +191,7 @@ function renderTodasFlores() {
     const tot = _rowTotalFlor(l);
     return '<div class="pf-todas-row" data-idx="' + idx + '">' +
       '<input class="pf-in pf-todas-nome" value="' + _esc(l.flor || '') + '" data-idx="' + idx + '">' +
+      '<button class="pf-todas-locais" title="Ver em quais ambientes esta flor está e as quantidades" data-idx="' + idx + '">📍</button>' +
       '<span class="pf-todas-q" data-idx="' + idx + '">' + (q || '—') + '</span>' +
       '<input class="pf-in pf-todas-preco" type="number" min="0" step="0.01" value="' + preco + '" placeholder="0,00" data-idx="' + idx + '">' +
       '<span class="pf-todas-total" data-idx="' + idx + '">' + (tot > 0 ? fmt(tot) : '—') + '</span>' +
@@ -209,14 +210,15 @@ function renderTodasFlores() {
       '<span class="pf-todas-tit">🌸 Todas as flores do pedido (' + itens.length + ')</span>' +
       (nomes.length ? '<button class="add-btn pf-todas-copiar">📋 Copiar nomes</button>' : '') +
     '</div>' +
-    '<div class="pf-todas-row pf-todas-cabec"><span>Flor</span><span class="pf-todas-q">Maços</span><span>Preço R$</span><span>Total</span><span></span></div>' +
+    '<div class="pf-todas-row pf-todas-cabec"><span>Flor</span><span></span><span class="pf-todas-q">Maços</span><span>Preço R$</span><span>Total</span><span></span></div>' +
     '<div class="pf-todas-lista">' + rows + addRow + '</div>' +
-    '<div class="pf-todas-dica">Digite uma flor e tecle <strong>Enter</strong> para adicionar a próxima embaixo. <strong>Maços</strong> = soma das quantidades nos ambientes; o <strong>preço</strong> vale pra flor em todos eles. Use "Copiar nomes" para colar num ambiente.</div>';
+    '<div class="pf-todas-dica">Digite uma flor e tecle <strong>Enter</strong> para adicionar a próxima embaixo. O <strong>📍</strong> ao lado mostra em quais ambientes a flor está e as quantidades. <strong>Maços</strong> = soma das quantidades; o <strong>preço</strong> vale pra flor em todos os ambientes.</div>';
 
   box.querySelectorAll('.pf-todas-nome').forEach(el => {
     el.addEventListener('blur', _onTodasNomeBlur);
     el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); const a = box.querySelector('.pf-todas-add'); if (a) a.focus(); } });
   });
+  box.querySelectorAll('.pf-todas-locais').forEach(el => { el.onclick = () => abrirFlorAmbientes(+el.dataset.idx); });
   box.querySelectorAll('.pf-todas-preco').forEach(el => el.addEventListener('input', _onTodasPreco));
   box.querySelectorAll('.pf-todas-del').forEach(el => { el.onclick = () => _todasRemover(+el.dataset.idx); });
   const add = box.querySelector('.pf-todas-add');
@@ -276,6 +278,86 @@ function _onTodasPreco(e) {
   l.preco = parseFloat(e.target.value) || 0;
   _pfLiveTotais();
   _salvarPedidoFloresDebounce();
+}
+
+/* ── POPUP "LOCAIS DA FLOR": ambientes onde a flor está + quantidades ─ */
+let _faLinha = null;   // a flor (objeto) sendo vista no popup
+
+function abrirFlorAmbientes(idx) {
+  _faLinha = pedidoFlores.linhas[idx] || null;
+  if (!_faLinha) return;
+  pfFaRender();
+  const p = document.getElementById('pf-flor-amb-pop');
+  if (p) p.style.display = 'flex';
+}
+function pfFaFechar() {
+  const p = document.getElementById('pf-flor-amb-pop');
+  if (p) p.style.display = 'none';
+  _faLinha = null;
+  renderPedidoFlores();   // reflete nos blocos e na lista o que foi editado aqui
+}
+
+function pfFaRender() {
+  if (!_faLinha) return;
+  const l = _faLinha;
+  const tit = document.getElementById('pf-fa-tit');
+  const sub = document.getElementById('pf-fa-sub');
+  const lista = document.getElementById('pf-fa-lista');
+  const selAdd = document.getElementById('pf-fa-amb');
+  if (tit) tit.textContent = l.flor || '(sem nome)';
+
+  const ambs = Object.keys(l.qtds || {});
+  if (sub) sub.textContent = 'Total: ' + _qtdTotalFlor(l) + ' maço(s) em ' + ambs.length + ' ambiente(s)';
+
+  if (lista) {
+    lista.innerHTML = ambs.length ? ambs.map(a => {
+      const v = (l.qtds[a] != null && l.qtds[a] !== '') ? l.qtds[a] : '';
+      return '<div class="pf-fa-row">' +
+        '<span class="pf-fa-amb-nome">' + _esc(a) + '</span>' +
+        '<input class="pf-in pf-fa-q" type="number" min="0" value="' + v + '" placeholder="qtd" data-amb="' + _esc(a) + '">' +
+        '<button class="rm-btn pf-fa-del" title="Tirar esta flor deste ambiente" data-amb="' + _esc(a) + '">×</button>' +
+      '</div>';
+    }).join('') : '<div class="pf-fa-vazio">Esta flor ainda não está em nenhum ambiente (está em "A distribuir"). Use "Adicionar em" abaixo.</div>';
+  }
+
+  // select: ambientes onde a flor AINDA não está
+  if (selAdd) {
+    const naoUsados = _ambientesAtivos().filter(a => !(a in (l.qtds || {})));
+    selAdd.innerHTML = '<option value="">adicionar em um ambiente…</option>' +
+      naoUsados.map(a => '<option value="' + _esc(a) + '">' + _esc(a) + '</option>').join('');
+  }
+
+  // ligações
+  if (lista) {
+    lista.querySelectorAll('.pf-fa-q').forEach(el => el.addEventListener('input', _onFaQtd));
+    lista.querySelectorAll('.pf-fa-del').forEach(el => { el.onclick = () => _faRemoverAmbiente(el.dataset.amb); });
+  }
+  if (selAdd) selAdd.onchange = () => { if (selAdd.value) _faAddAmbiente(selAdd.value); };
+}
+
+function _onFaQtd(e) {
+  if (!_faLinha) return;
+  if (!_faLinha.qtds) _faLinha.qtds = {};
+  const amb = e.target.dataset.amb;
+  const v = e.target.value;
+  if (v === '') _faLinha.qtds[amb] = '';
+  else { const n = parseFloat(v); _faLinha.qtds[amb] = isNaN(n) ? '' : n; }
+  const sub = document.getElementById('pf-fa-sub');
+  if (sub) sub.textContent = 'Total: ' + _qtdTotalFlor(_faLinha) + ' maço(s) em ' + Object.keys(_faLinha.qtds).length + ' ambiente(s)';
+  _salvarPedidoFloresDebounce();
+}
+function _faRemoverAmbiente(amb) {
+  if (!_faLinha || !_faLinha.qtds) return;
+  delete _faLinha.qtds[amb];
+  salvarPedidoFlores();
+  pfFaRender();
+}
+function _faAddAmbiente(amb) {
+  if (!_faLinha) return;
+  if (!_faLinha.qtds) _faLinha.qtds = {};
+  if (!(amb in _faLinha.qtds)) _faLinha.qtds[amb] = '';
+  salvarPedidoFlores();
+  pfFaRender();
 }
 
 /* Opções do <select> de fornecedor, com o valor atual selecionado */
