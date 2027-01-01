@@ -875,9 +875,10 @@ function pfFeRemover(idx) {
   pfFeRender();
 }
 
-function pfFeCopiar() { if (_pfPrepararFornecedor(_pfFeForn)) copiarVistaTexto(); }
-function pfFeImagem() { if (_pfPrepararFornecedor(_pfFeForn)) exportarVistaImagem(); }
-function pfFePDF()    { if (_pfPrepararFornecedor(_pfFeForn)) exportarVistaPDF(); }
+function pfFeCopiar()    { if (_pfPrepararFornecedor(_pfFeForn)) copiarVistaTexto(); }
+function pfFeImagem()    { if (_pfPrepararFornecedor(_pfFeForn)) exportarVistaImagem(); }
+function pfFeCopiarImg() { if (_pfPrepararFornecedor(_pfFeForn)) copiarVistaImagem(); }
+function pfFePDF()       { if (_pfPrepararFornecedor(_pfFeForn)) exportarVistaPDF(); }
 
 /* ============================================================
    VISÕES PARA ENVIAR: por fornecedor e por ambiente
@@ -1012,6 +1013,27 @@ async function exportarVistaImagem() {
     a.click();
     toast('Imagem salva ✓');
   } catch (e) { console.error(e); toast('Erro ao gerar a imagem.', 'erro'); }
+}
+
+/* Copia a imagem para a área de transferência (colar direto no WhatsApp) */
+async function copiarVistaImagem() {
+  if (!(navigator.clipboard && window.ClipboardItem)) {
+    toast('Seu navegador não permite copiar imagem. Use "Imagem" para salvar.', 'erro');
+    return;
+  }
+  try {
+    const gerarBlob = async () => {
+      const c = await _vistaCanvas();
+      if (!c) throw new Error('sem canvas');
+      return await new Promise((res, rej) => c.toBlob(b => b ? res(b) : rej(new Error('sem blob')), 'image/png'));
+    };
+    // ClipboardItem com Promise<Blob> mantém o gesto do clique (compatível com mais navegadores)
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': gerarBlob() })]);
+    toast('Imagem copiada ✓ cole no WhatsApp');
+  } catch (e) {
+    console.error(e);
+    toast('Não consegui copiar a imagem aqui. Use "Imagem" para salvar.', 'erro');
+  }
 }
 
 async function exportarVistaPDF() {
