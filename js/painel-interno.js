@@ -103,8 +103,132 @@ function _blocoLinkForn(tipo, idx, item) {
   arqDiv.innerHTML = h;
   wrap.appendChild(arqDiv);
 
+  // Linha 3 — imagem do pedido (print: colar com Ctrl+V ou escolher arquivo)
+  const imgDiv = document.createElement('div');
+  imgDiv.className = 'forn-link';
+  const inputImgId = 'fornimg-' + tipo + '-' + idx;
+  const temImg = !!(item.imagem && ('' + item.imagem).trim());
+  let hi =
+    '<span class="forn-check' + (temImg ? ' tem' : '') + '" title="Tem imagem">✓</span>' +
+    '<input type="file" accept="image/*" style="display:none" id="' + inputImgId + '" ' +
+      'onchange="_uploadImgForn(\'' + tipo + '\',' + idx + ',this)">';
+  if (temImg) {
+    hi +=
+      '<img class="forn-img-thumb" src="' + ('' + item.imagem).replace(/"/g, '&quot;') + '" ' +
+        'title="Abrir imagem" onclick="_abrirImgForn(\'' + tipo + '\',' + idx + ')">' +
+      '<span class="forn-arq-nome">🖼️ Imagem anexada</span>' +
+      '<button class="forn-link-abrir" onclick="_abrirImgForn(\'' + tipo + '\',' + idx + ')">abrir</button>' +
+      '<button class="forn-link-trocar" onclick="document.getElementById(\'' + inputImgId + '\').click()">trocar</button>' +
+      '<button class="rm-btn" title="Remover imagem" onclick="_removerImgForn(\'' + tipo + '\',' + idx + ')">×</button>';
+  } else {
+    hi +=
+      '<span class="forn-img-colar" tabindex="0" contenteditable="true" ' +
+        'onpaste="_colarImgForn(event,\'' + tipo + '\',' + idx + ')" ' +
+        'onkeydown="return event.ctrlKey||event.metaKey" ' +
+        'data-ph="📋 Clique e cole o print aqui (Ctrl+V)"></span>' +
+      '<button class="forn-link-abrir forn-anexar-pdf" onclick="document.getElementById(\'' + inputImgId + '\').click()">📎 Escolher imagem</button>';
+  }
+  imgDiv.innerHTML = hi;
+  wrap.appendChild(imgDiv);
+
   return wrap;
 }
+
+/* Sobe a imagem (print) do fornecedor para o Storage e devolve a URL pública */
+async function _uploadImgBlobForn(blob) {
+  const base = eventoAtual ? eventoAtual.id : 'geral';
+  const png = blob && blob.type === 'image/png';
+  const ext = png ? '.png' : '.jpg';
+  const nome = base + '/fornecedores/img-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8) + ext;
+  const { error } = await sb.storage.from('descritivos')
+    .upload(nome, blob, { contentType: png ? 'image/png' : 'image/jpeg', upsert: true });
+  if (error) throw error;
+  return sb.storage.from('descritivos').getPublicUrl(nome).data.publicUrl;
+}
+
+/* Reduz a imagem antes de enviar (não pesar no Storage). Reaproveita o
+   _redimensionarBlob do descritivo se existir; senão usa o blob original. */
+async function _prepararImgForn(blob) {
+  if (typeof _redimensionarBlob === 'function') {
+    try { return await _redimensionarBlob(blob, 1200, 0.75); } catch (e) { /* usa original */ }
+  }
+  return blob;
+}
+
+async function _gravarImgForn(tipo, idx, blob) {
+  const item = internoItems[tipo] && internoItems[tipo][idx];
+  if (!item || !blob) return;
+  if (blob.size > 15 * 1024 * 1024) { toast('Imagem muito grande (máx. 15 MB).', 'erro'); return; }
+  toast('Enviando imagem...');
+  try {
+    const menor = await _prepararImgForn(blob);
+    const url = await _uploadImgBlobForn(menor);
+    item.imagem = url;
+    await salvarItemInterno(tipo, idx);
+    toast('Imagem anexada ✓');
+    renderInterno();
+  } catch (e) {
+    console.error('upload img forn', e);
+    toast('Erro ao enviar a imagem.', 'erro');
+  }
+}
+
+/* Colar print (Ctrl+V) na áreazinha de colar */
+function _colarImgForn(e, tipo, idx) {
+  const dt = e.clipboardData;
+  if (!dt) return;
+  const itens = dt.items || [];
+  for (let i = 0; i < itens.length; i++) {
+    if (itens[i].type && itens[i].type.indexOf('image') === 0) {
+      e.preventDefault();
+      const blob = itens[i].getAsFile();
+      if (blob) _gravarImgForn(tipo, idx, blob);
+      return;
+    }
+  }
+  // alguns navegadores trazem em files
+  const arqs = dt.files || [];
+  for (let i = 0; i < arqs.length; i++) {
+    if (arqs[i].type && arqs[i].type.indexOf('image') === 0) {
+      e.preventDefault();
+      _gravarImgForn(tipo, idx, arqs[i]);
+      return;
+    }
+  }
+  e.preventDefault();
+  toast('Não encontrei uma imagem na área de transferência. Copie o print e tente de novo.', 'erro');
+}
+
+/* Escolher imagem por arquivo (bom no tablet: galeria/câmera) */
+function _uploadImgForn(tipo, idx, inputEl) {
+  const file = inputEl && inputEl.files && inputEl.files[0];
+  if (!file) return;
+  if (!/^image\//.test(file.type)) { toast('Escolha um arquivo de imagem.', 'erro'); inputEl.value = ''; return; }
+  _gravarImgForn(tipo, idx, file);
+  inputEl.value = '';
+}
+
+function _abrirImgForn(tipo, idx) {
+  const item = internoItems[tipo] && internoItems[tipo][idx];
+  const u = item && item.imagem ? ('' + item.imagem).trim() : '';
+  if (!u) { toast('Nenhuma imagem anexada.', 'erro'); return; }
+  window.open(u, '_blank');
+}
+
+async function _removerImgForn(tipo, idx) {
+  const item = internoItems[tipo] && internoItems[tipo][idx];
+  if (!item || !item.imagem) return;
+  if (!confirm('Remover a imagem anexada deste fornecedor?')) return;
+  const url = '' + item.imagem;
+  const caminho = url.split('/descritivos/')[1];
+  item.imagem = null;
+  await salvarItemInterno(tipo, idx);
+  if (caminho) {
+    try { await sb.storage.from('descritivos').remove([decodeURIComponent(caminho.split('?')[0])]); } catch (e) { /* ignora */ }
+  }
+  renderInterno();
+}
+
 function _abrirLinkForn(tipo, idx) {
   const item = internoItems[tipo] && internoItems[tipo][idx];
   let l = item && item.link ? item.link.trim() : '';
@@ -245,7 +369,7 @@ async function salvarItemInterno(tipo, idx) {
   const item = internoItems[tipo][idx];
   if (!item || !item.id) return;
 
-  const update = { nome: item.nome || '', qtd: item.qtd || 1, valor: item.valor || 0, link: item.link || null, arquivo: item.arquivo || null };
+  const update = { nome: item.nome || '', qtd: item.qtd || 1, valor: item.valor || 0, link: item.link || null, arquivo: item.arquivo || null, imagem: item.imagem || null };
   if (tipo === 'equipe') update.funcao = item.funcao || '';
 
   await sb.from('internal_costs').update(update).eq('id', item.id);
