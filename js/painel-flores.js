@@ -210,7 +210,8 @@ function renderTodasFlores() {
     '<div class="pf-todas-head">' +
       '<span class="pf-todas-tit">🌸 Todas as flores do pedido (' + itens.length + ')</span>' +
       (nomes.length ? '<span class="pf-todas-btns">' +
-        '<button class="add-btn pf-todas-ordenar" title="Organizar a lista em ordem alfabética">🔤 A–Z</button>' +
+        '<button class="add-btn pf-todas-ordenar" title="Organizar as flores em ordem alfabética">🔤 A–Z</button>' +
+        '<button class="add-btn pf-todas-ordenar-forn" title="Agrupar as flores por fornecedor">🏷 Por fornecedor</button>' +
         '<button class="add-btn pf-todas-copiar">📋 Copiar nomes</button>' +
       '</span>' : '') +
     '</div>' +
@@ -236,6 +237,8 @@ function renderTodasFlores() {
   if (cp) cp.onclick = () => _copiarTexto(nomes.join('\n'), nomes.length + ' flores copiadas ✓');
   const ord = box.querySelector('.pf-todas-ordenar');
   if (ord) ord.onclick = ordenarFloresAZ;
+  const ordF = box.querySelector('.pf-todas-ordenar-forn');
+  if (ordF) ordF.onclick = ordenarFloresPorFornecedor;
 
   if (_pfFocarAdd && add) { add.focus(); _pfFocarAdd = false; }
 }
@@ -247,6 +250,22 @@ function ordenarFloresAZ() {
   salvarPedidoFlores();
   renderPedidoFlores();
   toast('Flores organizadas de A a Z ✓');
+}
+
+/* Agrupa por fornecedor (sem fornecedor por último); dentro de cada um, A→Z */
+function ordenarFloresPorFornecedor() {
+  pedidoFlores.linhas.sort((a, b) => {
+    const fa = (a.fornecedor || '').trim();
+    const fb = (b.fornecedor || '').trim();
+    if (!fa && fb) return 1;            // sem fornecedor vai pro fim
+    if (fa && !fb) return -1;
+    const porForn = fa.localeCompare(fb, 'pt', { sensitivity: 'base' });
+    if (porForn !== 0) return porForn;
+    return (a.flor || '').localeCompare((b.flor || ''), 'pt', { sensitivity: 'base', numeric: true });
+  });
+  salvarPedidoFlores();
+  renderPedidoFlores();
+  toast('Flores agrupadas por fornecedor ✓');
 }
 
 function _todasAdicionar(nome) {

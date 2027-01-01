@@ -817,7 +817,7 @@ body {
 .pf-todas-head { display:flex; align-items:center; justify-content:space-between; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
 .pf-todas-tit { font-size:13px; font-weight:600; color:#3d5a47; }
 .pf-todas-btns { display:flex; gap:6px; flex-wrap:wrap; }
-.pf-todas-copiar, .pf-todas-ordenar { margin:0 !important; width:auto !important; }
+.pf-todas-copiar, .pf-todas-ordenar, .pf-todas-ordenar-forn { margin:0 !important; width:auto !important; }
 .pf-todas-lista { display:flex; flex-direction:column; }
 .pf-todas-row { display:grid; grid-template-columns:1fr 120px 28px 52px 82px 64px 20px; gap:8px; align-items:center; padding:3px 0; border-bottom:1px solid #f0ede8; }
 .pf-todas-cabec { padding:2px 0 5px; border-bottom:1px solid #e6e0d6; }
