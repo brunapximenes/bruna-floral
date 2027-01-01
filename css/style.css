@@ -284,6 +284,36 @@ body {
 .forn-anexar-pdf:hover { background: var(--verde); color: #fff; border-style: solid; }
 .forn-link-trocar { font-size: 11.5px; padding: 5px 10px; border: 1px solid var(--borda); background: #fff; color: #777; border-radius: 6px; cursor: pointer; white-space: nowrap; font-family: 'Jost', sans-serif; }
 .forn-link-trocar:hover { background: var(--creme2); }
+/* ── Aba "Pedido de flores" ──────────────────────────────── */
+.pf-dica { font-size: 12px; color: var(--texto2, #777); margin-bottom: 12px; line-height: 1.5; }
+.pf-subtotais { display: flex; flex-wrap: wrap; gap: 8px; margin: 4px 0 14px; }
+.pf-chip { font-size: 12px; background: var(--creme, #faf7f2); border: 1px solid var(--borda); border-radius: 20px; padding: 4px 12px; color: #555; }
+.pf-chip strong { color: var(--verde); font-weight: 500; }
+.pf-chip-vazio { color: #999; border-style: dashed; }
+.pf-tabela-wrap { overflow-x: auto; border: 1px solid var(--borda); border-radius: 10px; }
+.pf-tabela { border-collapse: collapse; width: 100%; font-size: 12.5px; }
+.pf-tabela th, .pf-tabela td { border-bottom: 1px solid var(--borda); padding: 6px 8px; text-align: left; white-space: nowrap; }
+.pf-tabela thead th { background: var(--creme, #faf7f2); color: var(--verde); font-weight: 500; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; position: sticky; top: 0; }
+.pf-tabela tbody tr:last-child td { border-bottom: none; }
+.pf-col-amb { text-align: center; }
+.pf-in { border: 1px solid var(--borda); border-radius: 6px; padding: 5px 7px; font-family: 'Jost', sans-serif; font-size: 12.5px; background: #fff; }
+.pf-tabela .pf-in { width: 100%; }
+.pf-col-flor { min-width: 160px; } .pf-tabela td:first-child .pf-in { min-width: 150px; }
+.pf-forn { min-width: 120px; }
+.pf-qtd { width: 58px; text-align: center; }
+.pf-tabela td:has(.pf-qtd) { text-align: center; }
+.pf-preco { width: 80px; text-align: right; }
+.pf-qtd-total { text-align: center; font-weight: 500; color: #555; }
+.pf-total-cell { text-align: right; color: var(--verde); font-weight: 500; }
+.pf-amb-x { border: none; background: none; color: #c98; cursor: pointer; font-size: 13px; padding: 0 2px; }
+.pf-amb-x:hover { color: #b00; }
+.pf-acoes { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 12px; }
+.ff-lista { display: flex; flex-direction: column; gap: 6px; margin: 10px 0; max-height: 300px; overflow-y: auto; }
+.ff-row { display: flex; gap: 6px; align-items: center; }
+.ff-row .pf-in { flex: 1; }
+.ff-add { display: flex; gap: 6px; margin-top: 4px; }
+.ff-add .pf-in { flex: 1; }
+
 /* Imagem (print) do pedido do fornecedor */
 .forn-img-thumb { flex: 0 0 auto; width: 34px; height: 34px; object-fit: cover; border-radius: 6px; border: 1px solid var(--borda); cursor: pointer; align-self: center; }
 .forn-img-colar { flex: 1; min-height: 30px; padding: 6px 10px; border: 1px dashed var(--borda); border-radius: 6px; font-size: 12px; color: #777; background: #fff; cursor: text; outline: none; overflow: hidden; }
