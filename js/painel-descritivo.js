@@ -436,6 +436,27 @@ function _bloco(node) {
 function _descBeforeInput(e) {
   const t = e.inputType || '';
   if (t !== 'insertText' && t !== 'insertReplacementText' && t !== 'insertLineBreak') return;
+
+  // Primeira letra maiúscula automática no começo de cada parágrafo/linha.
+  // Só age quando o cursor está no comecinho do bloco e a tecla é uma letra minúscula.
+  if (t === 'insertText' && e.data && e.data.length === 1 && e.data !== e.data.toUpperCase()) {
+    const s = window.getSelection();
+    if (s && s.rangeCount && s.isCollapsed && !_emCampoValor()) {
+      let bloco = null;
+      try { bloco = _blocoLinha(s.anchorNode); } catch (_) {}
+      if (bloco && _noInicioDoBloco(s.getRangeAt(0), bloco)) {
+        e.preventDefault();
+        const r = s.getRangeAt(0);
+        const tn = document.createTextNode(e.data.toUpperCase());
+        r.insertNode(tn);
+        r.setStartAfter(tn); r.collapse(true);
+        s.removeAllRanges(); s.addRange(r);
+        _salvarDescritivo();
+        return;
+      }
+    }
+  }
+
   const sel = window.getSelection();
   if (!sel || !sel.rangeCount || sel.isCollapsed) return;
   const r = sel.getRangeAt(0);
