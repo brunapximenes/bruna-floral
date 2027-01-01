@@ -806,11 +806,8 @@ function pfFeRender() {
   if (lista) {
     lista.innerHTML = linhas.map(o => {
       const q = _qtdTotalFlor(o.l);
-      const ambs = Object.keys(o.l.qtds || {});
-      const ondeTxt = ambs.length ? ambs.join(', ') : 'a distribuir';
       return '<div class="ff-row pf-fe-row">' +
         '<span class="pf-fe-nome">' + _esc(o.l.flor || '(sem nome)') + '</span>' +
-        '<span class="pf-fe-onde">' + _esc(ondeTxt) + '</span>' +
         '<span class="pf-fe-q">' + (q || '—') + '</span>' +
         '<button class="rm-btn" title="Remover esta flor do pedido" onclick="pfFeRemover(' + o.i + ')">×</button>' +
       '</div>';
