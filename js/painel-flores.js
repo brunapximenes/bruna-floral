@@ -106,7 +106,8 @@ function renderPedidoFlores() {
   let head = '<th class="pf-col-flor">Flor</th><th class="pf-col-forn">Fornecedor</th>';
   amb.forEach((a, i) => {
     const ehExtra = doDesc.indexOf(a) < 0;   // veio do botão "adicionar ambiente"
-    head += '<th class="pf-col-amb">' + _esc(a) +
+    head += '<th class="pf-col-amb">' +
+      '<span class="pf-amb-link" data-amb-view="' + _esc(a) + '" title="Ver/exportar tudo deste ambiente">' + _esc(a) + '</span>' +
       (ehExtra ? ' <button class="pf-amb-x" title="Remover ambiente extra" onclick="removerAmbienteExtra(' + i + ')">×</button>' : '') +
       '</th>';
   });
@@ -147,16 +148,20 @@ function renderPfMetrics() {
   if (m) m.innerHTML = metricHTML('Total do pedido', fmt(calcTotalFlores()), 'bad');
   const s = document.getElementById('pf-subtotais');
   if (s) {
+    // inclui todo fornecedor com ao menos uma flor com quantidade (mesmo sem preço),
+    // pra ela sempre conseguir abrir e enviar o pedido.
     const porForn = {};
     (pedidoFlores.linhas || []).forEach(l => {
-      const t = _rowTotalFlor(l);
-      if (t <= 0) return;
+      if (_qtdTotalFlor(l) <= 0) return;
       const f = (l.fornecedor || '').trim() || '(sem fornecedor)';
-      porForn[f] = (porForn[f] || 0) + t;
+      porForn[f] = (porForn[f] || 0) + _rowTotalFlor(l);
     });
-    const chips = Object.keys(porForn).sort().map(f =>
-      '<span class="pf-chip"><strong>' + _esc(f) + ':</strong> ' + fmt(porForn[f]) + '</span>').join('');
-    s.innerHTML = chips || '<span class="pf-chip pf-chip-vazio">Lance as flores abaixo para ver o total por fornecedor.</span>';
+    const chips = Object.keys(porForn).sort().map(f => {
+      const val = porForn[f] > 0 ? ' ' + fmt(porForn[f]) : '';
+      return '<span class="pf-chip pf-chip-click" data-forn="' + _esc(f) + '" title="Ver e enviar o pedido deste fornecedor"><strong>' + _esc(f) + ':</strong>' + val + ' 📤</span>';
+    }).join('');
+    s.innerHTML = chips || '<span class="pf-chip pf-chip-vazio">Lance as flores abaixo (com quantidade) para ver o total e o pedido por fornecedor.</span>';
+    s.querySelectorAll('.pf-chip-click').forEach(el => { el.onclick = () => abrirVistaFornecedor(el.dataset.forn); });
   }
 }
 
@@ -178,6 +183,7 @@ function _bindPfInputs(cont) {
     el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', _onPfInput);
     if (el.dataset.k === 'flor') el.addEventListener('blur', _onFlorBlur);
   });
+  cont.querySelectorAll('.pf-amb-link').forEach(el => { el.onclick = () => abrirVistaAmbiente(el.dataset.ambView); });
 }
 
 /* Ao sair do campo da flor, garante a primeira letra maiúscula */
@@ -314,4 +320,164 @@ async function removerFornFlor(id) {
   await sb.from('flower_suppliers').delete().eq('id', id);
   fornecedoresFlores = fornecedoresFlores.filter(x => x.id !== id);
   renderFornPopup();
+}
+
+/* ============================================================
+   VISÕES: pedido por fornecedor  e  flores por ambiente
+   Abrem um popup com a lista pronta para copiar (WhatsApp),
+   salvar como imagem (PNG) ou PDF.
+   ============================================================ */
+let _pfVistaTexto = '';      // texto em lista, pronto pra colar no WhatsApp
+let _pfVistaArq   = 'lista'; // nome base do arquivo ao exportar
+
+function _pfCab() {
+  const d = eventoAtual || {};
+  const nome = d.nomes || 'Evento';
+  const data = d.data_evento ? (typeof fmtData === 'function' ? fmtData(d.data_evento) : d.data_evento) : '';
+  return { nome, data };
+}
+
+function _pfSlug(s) {
+  return ('' + (s == null ? '' : s)).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'lista';
+}
+
+function _pfCardCabecalho(rotulo, titulo, cab) {
+  return '<div style="border-bottom:2px solid #3d5a47;padding-bottom:14px;margin-bottom:18px">' +
+    '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#6b8f72;font-weight:600">' + _esc(rotulo) + '</div>' +
+    '<div style="font-family:\'Cormorant Garamond\',Georgia,serif;font-size:26px;color:#3d5a47;margin-top:2px">' + _esc(titulo) + '</div>' +
+    '<div style="font-size:13px;color:#6b6b6b;margin-top:4px">' + _esc(cab.nome) + (cab.data ? ' · ' + _esc(cab.data) : '') + '</div>' +
+  '</div>';
+}
+function _pfCardRodape() {
+  return '<div style="margin-top:22px;padding-top:12px;border-top:1px solid #eee;text-align:center;font-family:\'Cormorant Garamond\',Georgia,serif;font-size:15px;color:#3d5a47">Bruna Ximenes · Decoração Floral</div>';
+}
+function _pfThEsq(txt, w) {
+  return '<th style="text-align:left;padding:6px 0;border-bottom:2px solid #3d5a47;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b6b6b' + (w ? ';width:' + w : '') + '">' + _esc(txt) + '</th>';
+}
+function _pfThDir(txt, w) {
+  return '<th style="text-align:right;padding:6px 0;border-bottom:2px solid #3d5a47;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b6b6b' + (w ? ';width:' + w : '') + '">' + _esc(txt) + '</th>';
+}
+
+function abrirVistaFornecedor(nome) {
+  const linhas = (pedidoFlores.linhas || [])
+    .filter(l => (((l.fornecedor || '').trim()) || '(sem fornecedor)') === nome && _qtdTotalFlor(l) > 0)
+    .map(l => ({ flor: (l.flor || '').trim() || '(sem nome)', qtd: _qtdTotalFlor(l), total: _rowTotalFlor(l) }));
+  if (!linhas.length) { toast('Nenhuma flor com quantidade para "' + nome + '".', 'erro'); return; }
+
+  const cab = _pfCab();
+  const totalValor = linhas.reduce((s, x) => s + x.total, 0);
+
+  let txt = 'Pedido de flores — ' + nome + '\n' + cab.nome + (cab.data ? ' · ' + cab.data : '') + '\n\n';
+  linhas.forEach(x => { txt += '• ' + x.flor + ': ' + x.qtd + '\n'; });
+  _pfVistaTexto = txt.trim();
+  _pfVistaArq = 'pedido-' + _pfSlug(nome);
+
+  const rows = linhas.map(x =>
+    '<tr><td style="padding:9px 0;border-bottom:1px solid #eee">' + _esc(x.flor) + '</td>' +
+    '<td style="padding:9px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600">' + x.qtd + '</td></tr>').join('');
+
+  const body = _pfCardCabecalho('Pedido de flores', nome, cab) +
+    '<table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr>' +
+      _pfThEsq('Flor') + _pfThDir('Qtd', '70px') +
+    '</tr></thead><tbody>' + rows + '</tbody></table>' +
+    (totalValor > 0 ? '<div style="margin-top:14px;text-align:right;font-size:12px;color:#999">Valor estimado: ' + fmt(totalValor) + '</div>' : '') +
+    _pfCardRodape();
+  _mostrarVista(body);
+}
+
+function abrirVistaAmbiente(nome) {
+  const linhas = (pedidoFlores.linhas || [])
+    .filter(l => l.qtds && (parseFloat(l.qtds[nome]) || 0) > 0)
+    .map(l => ({ flor: (l.flor || '').trim() || '(sem nome)', forn: (l.fornecedor || '').trim() || '—', qtd: parseFloat(l.qtds[nome]) || 0 }));
+  if (!linhas.length) { toast('Nenhuma flor lançada em "' + nome + '".', 'erro'); return; }
+
+  const cab = _pfCab();
+  const totalQtd = linhas.reduce((s, x) => s + x.qtd, 0);
+
+  let txt = nome + ' — ' + cab.nome + (cab.data ? ' · ' + cab.data : '') + '\n\n';
+  linhas.forEach(x => { txt += '• ' + x.flor + ': ' + x.qtd + (x.forn !== '—' ? ' (' + x.forn + ')' : '') + '\n'; });
+  _pfVistaTexto = txt.trim();
+  _pfVistaArq = 'ambiente-' + _pfSlug(nome);
+
+  const rows = linhas.map(x =>
+    '<tr><td style="padding:9px 0;border-bottom:1px solid #eee">' + _esc(x.flor) + '</td>' +
+    '<td style="padding:9px 0;border-bottom:1px solid #eee;color:#888;font-size:13px">' + _esc(x.forn) + '</td>' +
+    '<td style="padding:9px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600">' + x.qtd + '</td></tr>').join('');
+
+  const body = _pfCardCabecalho('Flores por ambiente', nome, cab) +
+    '<table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr>' +
+      _pfThEsq('Flor') + _pfThEsq('Fornecedor') + _pfThDir('Qtd', '60px') +
+    '</tr></thead><tbody>' + rows + '</tbody></table>' +
+    '<div style="margin-top:14px;text-align:right;font-size:13px;color:#3d5a47;font-weight:600">Total de unidades: ' + totalQtd + '</div>' +
+    _pfCardRodape();
+  _mostrarVista(body);
+}
+
+function _mostrarVista(bodyHTML) {
+  const card = document.getElementById('pf-view-card');
+  if (card) card.innerHTML = bodyHTML;
+  const pop = document.getElementById('pf-view-pop');
+  if (pop) pop.style.display = 'flex';
+}
+function fecharVistaFlores() {
+  const pop = document.getElementById('pf-view-pop');
+  if (pop) pop.style.display = 'none';
+}
+
+async function copiarVistaTexto() {
+  const txt = _pfVistaTexto || '';
+  try {
+    await navigator.clipboard.writeText(txt);
+    toast('Lista copiada ✓ cole no WhatsApp');
+  } catch (e) {
+    const ta = document.createElement('textarea');
+    ta.value = txt; ta.style.position = 'fixed'; ta.style.left = '-9999px';
+    document.body.appendChild(ta); ta.select();
+    let ok = false;
+    try { ok = document.execCommand('copy'); } catch (_) {}
+    document.body.removeChild(ta);
+    toast(ok ? 'Lista copiada ✓ cole no WhatsApp' : 'Não consegui copiar automaticamente.', ok ? '' : 'erro');
+  }
+}
+
+async function _vistaCanvas() {
+  const card = document.getElementById('pf-view-card');
+  if (!card || typeof html2canvas === 'undefined') return null;
+  return await html2canvas(card, { scale: 2, backgroundColor: '#ffffff' });
+}
+
+async function exportarVistaImagem() {
+  try {
+    const c = await _vistaCanvas();
+    if (!c) { toast('Não consegui gerar a imagem.', 'erro'); return; }
+    const a = document.createElement('a');
+    a.href = c.toDataURL('image/png');
+    a.download = _pfVistaArq + '.png';
+    a.click();
+    toast('Imagem salva ✓');
+  } catch (e) { console.error(e); toast('Erro ao gerar a imagem.', 'erro'); }
+}
+
+async function exportarVistaPDF() {
+  try {
+    const c = await _vistaCanvas();
+    if (!c) { toast('Não consegui gerar o PDF.', 'erro'); return; }
+    const jsPDFctor = window.jspdf && window.jspdf.jsPDF;
+    if (!jsPDFctor) { toast('PDF indisponível.', 'erro'); return; }
+    const doc = new jsPDFctor({ orientation: 'portrait', unit: 'mm', format: 'a4' });
+    const pageW = doc.internal.pageSize.getWidth();
+    const pageH = doc.internal.pageSize.getHeight();
+    const imgData = c.toDataURL('image/png');
+    const imgW = pageW;
+    const imgH = imgW * (c.height / c.width);
+    let posY = 0;
+    while (posY < imgH) {
+      if (posY > 0) doc.addPage();
+      doc.addImage(imgData, 'PNG', 0, -posY, imgW, imgH, undefined, 'FAST');
+      posY += pageH;
+    }
+    doc.save(_pfVistaArq + '.pdf');
+    toast('PDF salvo ✓');
+  } catch (e) { console.error(e); toast('Erro ao gerar o PDF.', 'erro'); }
 }
