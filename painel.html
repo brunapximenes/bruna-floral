@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Painel — Bruna Ximenes</title>
 <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,300;0,400;0,500;1,300;1,400&family=Jost:wght@300;400;500&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="/css/style.css?v=58">
+<link rel="stylesheet" href="/css/style.css?v=59">
 <style>
 /* ── LOGIN ──────────────────────────────────────────── */
 #tela-login {
@@ -670,21 +670,10 @@
 
       <!-- PEDIDO DE FLORES -->
       <div class="pag" id="pag-flores">
-        <div class="pf-layout">
-          <aside class="pf-importar">
-            <div class="pf-importar-tit">📝 Adicionar flores em lote</div>
-            <textarea id="pf-importar-txt" placeholder="Uma flor por linha. Ex.:&#10;Rosa branca&#10;Gipsófila&#10;Eucalipto mini&#10;Lisianto"></textarea>
-            <button class="add-btn pf-importar-btn" onclick="importarFloresLista()">+ Importar para a planilha</button>
-            <div class="pf-importar-dica">Cada linha vira uma flor na planilha. Depois é só escolher o fornecedor e as quantidades.</div>
-          </aside>
-          <div class="pf-main">
-            <div class="pf-dica">As colunas de ambiente vêm dos <strong>subtítulos do descritivo</strong> deste evento. Use <strong>"+ Adicionar ambiente"</strong> para incluir outros só aqui. Se a tabela ficar larga, role para o lado.</div>
-            <div class="pf-dica pf-dica-vistas">📤 Clique no nome de um <strong>fornecedor</strong> (nas etiquetas abaixo) para ver e enviar o pedido dele. &nbsp;📍 Clique no nome de um <strong>ambiente</strong> (no topo da coluna) para ver tudo daquele ambiente. Dá para <strong>copiar o texto</strong>, salvar <strong>imagem</strong> ou <strong>PDF</strong>.</div>
-            <div id="pag-flores-conteudo"></div>
-            <div class="acoes-wrap">
-              <button class="btn-outline-verde" onclick="imprimirAba('pag-flores','Pedido de flores')">🖨 Salvar em PDF</button>
-            </div>
-          </div>
+        <div class="pf-dica">Cada <strong>ambiente</strong> é um bloco (vindo dos subtítulos do descritivo). Dentro do bloco, liste as flores e as quantidades. O <strong>fornecedor</strong> você escolhe na própria flor (vale em todos os ambientes) ou clicando no nome dele lá em cima. Flores sem ambiente ficam em <strong>"A distribuir"</strong>.</div>
+        <div id="pag-flores-conteudo"></div>
+        <div class="acoes-wrap">
+          <button class="btn-outline-verde" onclick="imprimirAba('pag-flores','Pedido de flores')">🖨 Salvar tudo em PDF</button>
         </div>
       </div>
 
@@ -973,6 +962,40 @@
   </div>
 </div>
 
+<!-- Pop-up "abrir fornecedor": lista as flores dele e adiciona/atribui em lote -->
+<div id="pf-forn-edit-pop" class="modal-overlay" style="display:none" onclick="if(event.target===this)pfFeFechar()">
+  <div class="modal-box pf-fe-box">
+    <div class="modal-titulo" id="pf-fe-titulo">Fornecedor</div>
+    <div class="modal-dica" id="pf-fe-sub"></div>
+    <div id="pf-fe-lista" class="pf-fe-lista"></div>
+    <div id="pf-fe-add" class="pf-fe-add">
+      <div class="pf-fe-add-amb">
+        <label for="pf-fe-amb">Adicionar em:</label>
+        <select id="pf-fe-amb" class="pf-in"></select>
+      </div>
+      <textarea id="pf-fe-txt" placeholder="Uma flor por linha. Ex.:&#10;Rosa branca&#10;Gipsófila&#10;Eucalipto"></textarea>
+      <button class="modal-btn-ok" onclick="pfFeAddLote()">+ Adicionar estas flores a este fornecedor</button>
+    </div>
+    <div id="pf-fe-atribuir" class="pf-fe-atribuir" style="display:none">
+      <label for="pf-fe-atrib">Atribuir todas estas flores a:</label>
+      <div class="pf-fe-atribuir-linha">
+        <select id="pf-fe-atrib" class="pf-in"></select>
+        <button class="modal-btn-ok" onclick="pfFeAtribuirTodas()">Atribuir</button>
+      </div>
+    </div>
+    <div class="pf-fe-export">
+      <span class="pf-fe-export-lbl">Enviar pedido:</span>
+      <button class="add-btn" onclick="pfFeCopiar()">📋 Copiar texto</button>
+      <button class="add-btn" onclick="pfFeImagem()">📷 Imagem</button>
+      <button class="add-btn" onclick="pfFePDF()">📄 PDF</button>
+    </div>
+    <button class="modal-btn-cancelar" onclick="pfFeFechar()">Fechar</button>
+  </div>
+</div>
+
+<!-- Cartão oculto (fora da tela) usado só para gerar imagem/PDF das listas -->
+<div id="pf-export-card" style="position:fixed;left:-9999px;top:0;width:520px;background:#fff;padding:30px 32px;box-sizing:border-box;font-family:Jost,sans-serif;color:#2a2a2a;z-index:-1;"></div>
+
 <!-- Pop-up de criar um novo evento (pergunta nome + tipo) -->
 <div id="novo-evento-pop" class="modal-overlay" style="display:none" onclick="if(event.target===this)fecharNovoEvento()">
   <div class="modal-box">
@@ -1047,7 +1070,7 @@
 <script src="/js/painel-evento.js?v=8"></script>
 <script src="/js/painel-orcamento.js?v=9"></script>
 <script src="/js/painel-interno.js?v=14"></script>
-<script src="/js/painel-flores.js?v=3"></script>
+<script src="/js/painel-flores.js?v=4"></script>
 <script src="/js/painel-pagamento.js?v=5"></script>
 <script src="/js/gerar-pdf.js?v=7"></script>
 <script src="/js/exportar-sheets.js"></script>

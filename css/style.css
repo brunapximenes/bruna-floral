@@ -802,3 +802,69 @@ body {
 .pf-view-fechar { margin-left:auto; }
 .pf-view-scroll { overflow:auto; background:#ececec; padding:18px; border-radius:8px; }
 .pf-view-card { background:#fff; width:520px; max-width:100%; margin:0 auto; padding:30px 32px; box-shadow:0 1px 8px rgba(0,0,0,.12); box-sizing:border-box; }
+
+/* ── Pedido de flores em BLOCOS (um cartão por ambiente) ──────── */
+.pf-fornbar { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:6px 0 16px; }
+.pf-fornbar-lbl { font-size:13px; color:#6b6b6b; font-weight:600; }
+.pf-chip-n { color:#6b8f72; font-weight:500; }
+.pf-chip-semforn { background:#fbefe3; }
+.pf-chip-semforn:hover { background:#f6e2cf; }
+.pf-abrir-forn { font-size:13px; padding:5px 8px; border:1px solid #d9d2c6; border-radius:8px; background:#fff; }
+.pf-vazio { padding:20px; background:#faf7f2; border-radius:10px; color:#6b6b6b; font-size:14px; }
+
+.pf-blocos { display:grid; grid-template-columns:repeat(auto-fill, minmax(250px, 1fr)); gap:14px; align-items:start; }
+.pf-bloco { border:1px solid #e6e0d6; border-radius:12px; background:#fff; display:flex; flex-direction:column; overflow:hidden; }
+.pf-bloco-distribuir { border-style:dashed; background:#fcfbf8; grid-column:1/-1; }
+.pf-bloco-head { display:flex; align-items:center; justify-content:space-between; gap:6px; padding:10px 12px; background:#f3f8f4; border-bottom:1px solid #e6e0d6; }
+.pf-bloco-tit { font-weight:600; color:#3d5a47; font-size:14px; }
+.pf-bloco-acoes { display:flex; gap:2px; align-items:center; }
+.pf-bloco-acoes button { background:none; border:none; cursor:pointer; font-size:14px; padding:3px 5px; border-radius:6px; line-height:1; }
+.pf-bloco-acoes button:hover { background:#e0ebe3; }
+.pf-bloco-dica { padding:8px 12px 0; font-size:12px; color:#8a8577; }
+.pf-bloco-flores { padding:10px 12px; display:flex; flex-direction:column; gap:10px; }
+.pf-bloco-vazio { font-size:12.5px; color:#a7a092; font-style:italic; }
+
+.pf-fl-row { display:grid; grid-template-columns:1fr 50px 20px; gap:6px; align-items:center; }
+.pf-fl-nome { min-width:0; }
+.pf-fl-qtd { text-align:center; padding-left:2px; padding-right:2px; }
+.pf-fl-forn { grid-column:1 / -1; font-size:12px; padding:4px 6px; color:#555; }
+.pf-fl-row .rm-btn, .pf-dist-row .rm-btn { padding:0; line-height:1; }
+
+.pf-bloco-add { padding:4px 12px 8px; border-top:1px dashed #eee; display:flex; flex-direction:column; gap:6px; }
+.pf-add-linha { display:flex; gap:6px; }
+.pf-add-linha .pf-add-nome { flex:1; }
+.pf-add-btn { width:34px; border:1px solid #cdbfa8; background:#faf7f2; border-radius:8px; cursor:pointer; font-size:16px; color:#3d5a47; }
+.pf-add-btn:hover { background:#efe8dc; }
+.pf-colar-tgl { font-size:12px; color:#6b8f72; cursor:pointer; }
+.pf-colar-tgl:hover { text-decoration:underline; }
+.pf-colar-box textarea { width:100%; min-height:64px; resize:vertical; box-sizing:border-box; font-size:13px; margin-bottom:6px; }
+.pf-colar-btn { font-size:12px; padding:5px 8px; border:1px solid #cdbfa8; background:#faf7f2; border-radius:8px; cursor:pointer; color:#3d5a47; }
+.pf-bloco-rodape { padding:8px 12px; background:#faf9f6; border-top:1px solid #f0ede8; font-size:12px; color:#6b6b6b; text-align:right; }
+
+.pf-dist-row { display:grid; grid-template-columns:1fr 20px; gap:6px; align-items:center; }
+.pf-dist-ctrls { grid-column:1 / -1; display:flex; gap:6px; }
+.pf-dist-ctrls .pf-in { flex:1; font-size:12px; padding:4px 6px; }
+
+/* Hub do fornecedor */
+.pf-fe-box { max-width:520px; width:94%; max-height:92vh; display:flex; flex-direction:column; }
+.pf-fe-lista { overflow:auto; max-height:34vh; margin:8px 0 14px; display:flex; flex-direction:column; gap:4px; }
+.pf-fe-row { display:grid; grid-template-columns:1fr auto 40px 22px; gap:8px; align-items:center; padding:5px 0; border-bottom:1px solid #f0ede8; }
+.pf-fe-nome { font-weight:500; }
+.pf-fe-onde { font-size:11.5px; color:#9a9486; text-align:right; }
+.pf-fe-q { text-align:right; color:#3d5a47; font-weight:600; font-size:13px; }
+.pf-fe-add-amb { display:flex; gap:8px; align-items:center; margin-bottom:8px; font-size:13px; }
+.pf-fe-add-amb select { flex:1; }
+.pf-fe-add textarea { width:100%; min-height:88px; resize:vertical; box-sizing:border-box; margin-bottom:8px; }
+.pf-fe-atribuir label { font-size:13px; color:#6b6b6b; }
+.pf-fe-atribuir-linha { display:flex; gap:8px; margin-top:6px; }
+.pf-fe-atribuir-linha select { flex:1; }
+.pf-fe-export { display:flex; gap:8px; flex-wrap:wrap; align-items:center; margin:14px 0 6px; padding-top:12px; border-top:1px solid #eee; }
+.pf-fe-export-lbl { font-size:12px; color:#6b6b6b; font-weight:600; }
+.pf-fe-export .add-btn { margin:0; width:auto; }
+
+@media (max-width: 760px) {
+  .pf-blocos { grid-template-columns:1fr 1fr; }
+}
+@media (max-width: 480px) {
+  .pf-blocos { grid-template-columns:1fr; }
+}

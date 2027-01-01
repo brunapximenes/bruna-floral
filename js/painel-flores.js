@@ -1,15 +1,27 @@
 /* ============================================================
    painel-flores.js — Aba "Pedido de flores" (por evento)
-   - Ambientes (colunas) vêm dos subtítulos do descritivo + extras
-   - Cada flor: fornecedor (menu), qtd por ambiente, preço da semana
-   - Total por fornecedor e total do pedido
+   LAYOUT EM BLOCOS:
+   - Um bloco (cartão) por ambiente; ambientes vêm dos subtítulos
+     do descritivo + extras. Todos visíveis, sem rolagem lateral.
+   - Dentro de cada bloco: flores + quantidade, com fornecedor na flor.
+   - Flores sem ambiente ficam no bloco "A distribuir".
+   - O fornecedor é uma propriedade da flor (vale em todos os ambientes).
+   - Clicar num fornecedor (barra de cima) abre o "hub": lista as
+     flores dele e permite adicionar/atribuir em lote + enviar pedido.
    Guarda em events.pedido_flores (JSON) e usa a tabela flower_suppliers.
+
+   Modelo de dados (inalterado na forma, nova semântica nas chaves):
+     pedidoFlores.linhas = [{ flor, fornecedor, qtds:{ambiente:valor}, preco }]
+     - uma chave em qtds = a flor pertence àquele ambiente (valor pode ser
+       número ou '' quando a quantidade ainda não foi definida).
+     - qtds vazio {}  = flor "A distribuir" (sem ambiente ainda).
    ============================================================ */
 
 let pedidoFlores = { linhas: [], ambientes_extra: [] };
 let fornecedoresFlores = [];      // [{id, nome, ordem}]
-let _ambientesRender = [];        // nomes das colunas na ordem renderizada
+let _ambientesRender = [];        // nomes dos ambientes na ordem renderizada
 let _pfTimer = null;
+const PF_SEM_FORN = '(sem fornecedor)';
 
 function _esc(s) {
   return ('' + (s == null ? '' : s))
@@ -65,9 +77,7 @@ function _verificarAmbientesOrfaos() {
   const ativos = _ambientesAtivos();
   const usados = {};
   (pedidoFlores.linhas || []).forEach(l => {
-    Object.keys(l.qtds || {}).forEach(a => {
-      if ((parseFloat(l.qtds[a]) || 0) > 0) usados[a] = true;
-    });
+    Object.keys(l.qtds || {}).forEach(a => { usados[a] = true; });
   });
   const orfaos = Object.keys(usados).filter(a => ativos.indexOf(a) < 0);
   let mudou = false;
@@ -75,11 +85,12 @@ function _verificarAmbientesOrfaos() {
     const manter = confirm(
       'O ambiente "' + a + '" saiu dos subtítulos do descritivo, mas tem flores lançadas na planilha.\n\n' +
       'OK = MANTER como ambiente extra\n' +
-      'Cancelar = REMOVER o ambiente e apagar as quantidades dele');
+      'Cancelar = REMOVER o ambiente e apagar as flores dele');
     if (manter) {
       if (pedidoFlores.ambientes_extra.indexOf(a) < 0) pedidoFlores.ambientes_extra.push(a);
     } else {
       (pedidoFlores.linhas || []).forEach(l => { if (l.qtds) delete l.qtds[a]; });
+      // flor que ficou sem nenhum ambiente vira "A distribuir" (não some)
     }
     mudou = true;
   });
@@ -95,7 +106,27 @@ function _qtdTotalFlor(l) {
 function _rowTotalFlor(l) { return _qtdTotalFlor(l) * (parseFloat(l.preco) || 0); }
 function calcTotalFlores() { return (pedidoFlores.linhas || []).reduce((s, l) => s + _rowTotalFlor(l), 0); }
 
-/* ── RENDER ─────────────────────────────────────────────────── */
+function _grupoForn(l) { return ((l.fornecedor || '').trim()) || PF_SEM_FORN; }
+
+/* Flores (com índice real) de um ambiente, na ordem da lista */
+function _floresDoAmbiente(amb) {
+  const res = [];
+  (pedidoFlores.linhas || []).forEach((l, i) => { if (l.qtds && (amb in l.qtds)) res.push({ l, i }); });
+  return res;
+}
+/* Flores sem nenhum ambiente ("A distribuir") */
+function _floresSemAmbiente() {
+  const res = [];
+  (pedidoFlores.linhas || []).forEach((l, i) => { if (!l.qtds || Object.keys(l.qtds).length === 0) res.push({ l, i }); });
+  return res;
+}
+function _qtdAmbiente(amb) {
+  let s = 0;
+  (pedidoFlores.linhas || []).forEach(l => { if (l.qtds && (amb in l.qtds)) s += parseFloat(l.qtds[amb]) || 0; });
+  return s;
+}
+
+/* ── RENDER PRINCIPAL ───────────────────────────────────────── */
 function renderPedidoFlores() {
   const cont = document.getElementById('pag-flores-conteudo');
   if (!cont) return;
@@ -103,69 +134,34 @@ function renderPedidoFlores() {
   _ambientesRender = amb;
   const doDesc = _ambientesDescritivo();
 
-  let head = '<th class="pf-col-flor">Flor</th><th class="pf-col-forn">Fornecedor</th>';
-  amb.forEach((a, i) => {
-    const ehExtra = doDesc.indexOf(a) < 0;   // veio do botão "adicionar ambiente"
-    head += '<th class="pf-col-amb">' +
-      '<span class="pf-amb-link" data-amb-view="' + _esc(a) + '" title="Ver/exportar tudo deste ambiente">' + _esc(a) + '</span>' +
-      (ehExtra ? ' <button class="pf-amb-x" title="Remover ambiente extra" onclick="removerAmbienteExtra(' + i + ')">×</button>' : '') +
-      '</th>';
+  let blocos = '';
+  amb.forEach(a => {
+    const ehExtra = doDesc.indexOf(a) < 0;
+    blocos += _blocoAmbienteHTML(a, ehExtra);
   });
-  head += '<th class="pf-col-qtd">Qtd</th><th class="pf-col-preco">Preço R$</th><th class="pf-col-total">Total</th><th></th>';
+  // Bloco "A distribuir" (flores ainda sem ambiente)
+  if (_floresSemAmbiente().length) blocos += _blocoDistribuirHTML();
 
-  let body = '';
-  (pedidoFlores.linhas || []).forEach((l, idx) => {
-    body += '<tr>';
-    body += '<td><input class="pf-in" value="' + _esc(l.flor || '') + '" placeholder="Flor" data-idx="' + idx + '" data-k="flor"></td>';
-    body += '<td>' + _selectForn(l.fornecedor, idx) + '</td>';
-    amb.forEach((a, i) => {
-      const v = (l.qtds && l.qtds[a] != null) ? l.qtds[a] : '';
-      body += '<td><input class="pf-in pf-qtd" type="number" min="0" value="' + v + '" data-idx="' + idx + '" data-amb="' + i + '"></td>';
-    });
-    body += '<td class="pf-qtd-total">' + _qtdTotalFlor(l) + '</td>';
-    body += '<td><input class="pf-in pf-preco" type="number" min="0" step="0.01" value="' + (l.preco != null && l.preco !== '' ? l.preco : '') + '" placeholder="0,00" data-idx="' + idx + '" data-k="preco"></td>';
-    body += '<td class="pf-total-cell">' + fmt(_rowTotalFlor(l)) + '</td>';
-    body += '<td><button class="rm-btn" onclick="removerLinhaFlor(' + idx + ')">×</button></td>';
-    body += '</tr>';
-  });
+  if (!blocos) {
+    blocos = '<div class="pf-vazio">Este evento ainda não tem ambientes. Os ambientes vêm dos <strong>subtítulos do descritivo</strong> — crie um subtítulo lá, ou use "➕ Adicionar ambiente" abaixo.</div>';
+  }
 
   cont.innerHTML =
     '<div class="metrics" id="pf-metrics"></div>' +
-    '<div class="pf-subtotais" id="pf-subtotais"></div>' +
-    '<div class="pf-tabela-wrap"><table class="pf-tabela"><thead><tr>' + head + '</tr></thead><tbody>' + body + '</tbody></table></div>' +
+    '<div class="pf-fornbar" id="pf-fornbar"></div>' +
+    '<div class="pf-blocos" id="pf-blocos">' + blocos + '</div>' +
     '<div class="pf-acoes">' +
-      '<button class="add-btn" onclick="addLinhaFlor()">+ Adicionar flor</button>' +
-      '<button class="add-btn" onclick="addAmbienteExtra()">+ Adicionar ambiente</button>' +
+      '<button class="add-btn" onclick="addAmbienteExtra()">➕ Adicionar ambiente</button>' +
       '<button class="add-btn" onclick="abrirFornPopup()">⚙ Gerir fornecedores</button>' +
     '</div>';
 
   renderPfMetrics();
-  _bindPfInputs(cont);
+  renderFornbar();
+  _bindBlocos(cont);
 }
 
-function renderPfMetrics() {
-  const m = document.getElementById('pf-metrics');
-  if (m) m.innerHTML = metricHTML('Total do pedido', fmt(calcTotalFlores()), 'bad');
-  const s = document.getElementById('pf-subtotais');
-  if (s) {
-    // inclui todo fornecedor com ao menos uma flor com quantidade (mesmo sem preço),
-    // pra ela sempre conseguir abrir e enviar o pedido.
-    const porForn = {};
-    (pedidoFlores.linhas || []).forEach(l => {
-      if (_qtdTotalFlor(l) <= 0) return;
-      const f = (l.fornecedor || '').trim() || '(sem fornecedor)';
-      porForn[f] = (porForn[f] || 0) + _rowTotalFlor(l);
-    });
-    const chips = Object.keys(porForn).sort().map(f => {
-      const val = porForn[f] > 0 ? ' ' + fmt(porForn[f]) : '';
-      return '<span class="pf-chip pf-chip-click" data-forn="' + _esc(f) + '" title="Ver e enviar o pedido deste fornecedor"><strong>' + _esc(f) + ':</strong>' + val + ' 📤</span>';
-    }).join('');
-    s.innerHTML = chips || '<span class="pf-chip pf-chip-vazio">Lance as flores abaixo (com quantidade) para ver o total e o pedido por fornecedor.</span>';
-    s.querySelectorAll('.pf-chip-click').forEach(el => { el.onclick = () => abrirVistaFornecedor(el.dataset.forn); });
-  }
-}
-
-function _selectForn(valor, idx) {
+/* Opções do <select> de fornecedor, com o valor atual selecionado */
+function _fornOpcoes(valor) {
   valor = valor || '';
   let opts = '<option value="">— fornecedor —</option>';
   let achou = false;
@@ -174,101 +170,270 @@ function _selectForn(valor, idx) {
     opts += '<option value="' + _esc(f.nome) + '"' + (f.nome === valor ? ' selected' : '') + '>' + _esc(f.nome) + '</option>';
   });
   if (valor && !achou) opts += '<option value="' + _esc(valor) + '" selected>' + _esc(valor) + ' (fora da lista)</option>';
-  return '<select class="pf-in pf-forn" data-idx="' + idx + '" data-k="fornecedor">' + opts + '</select>';
+  return opts;
 }
 
-/* ── EDIÇÃO (sem re-renderizar a tabela, pra não perder o foco) ── */
-function _bindPfInputs(cont) {
-  cont.querySelectorAll('.pf-in').forEach(el => {
-    el.addEventListener(el.tagName === 'SELECT' ? 'change' : 'input', _onPfInput);
-    if (el.dataset.k === 'flor') el.addEventListener('blur', _onFlorBlur);
+function _florRowHTML(o, amb) {
+  const l = o.l, idx = o.i;
+  const q = (l.qtds && l.qtds[amb] != null && l.qtds[amb] !== '') ? l.qtds[amb] : '';
+  return '<div class="pf-fl-row">' +
+      '<input class="pf-in pf-fl-nome" value="' + _esc(l.flor || '') + '" placeholder="Flor" data-idx="' + idx + '">' +
+      '<input class="pf-in pf-fl-qtd" type="number" min="0" value="' + q + '" placeholder="qtd" data-idx="' + idx + '" data-amb="' + _esc(amb) + '">' +
+      '<button class="rm-btn pf-fl-del" title="Tirar esta flor deste ambiente" data-idx="' + idx + '" data-amb="' + _esc(amb) + '">×</button>' +
+      '<select class="pf-in pf-fl-forn" data-idx="' + idx + '">' + _fornOpcoes(l.fornecedor) + '</select>' +
+    '</div>';
+}
+
+function _blocoAmbienteHTML(amb, ehExtra) {
+  const flores = _floresDoAmbiente(amb);
+  const linhas = flores.map(o => _florRowHTML(o, amb)).join('') ||
+    '<div class="pf-bloco-vazio">Nenhuma flor ainda. Adicione abaixo.</div>';
+  return '<div class="pf-bloco" data-amb="' + _esc(amb) + '">' +
+    '<div class="pf-bloco-head">' +
+      '<span class="pf-bloco-tit">' + _esc(amb) + '</span>' +
+      '<span class="pf-bloco-acoes">' +
+        '<button class="pf-amb-view" title="Ver / enviar a lista deste ambiente" data-amb="' + _esc(amb) + '">📤</button>' +
+        (ehExtra ? '<button class="pf-amb-del" title="Remover este ambiente extra" data-amb="' + _esc(amb) + '">🗑</button>' : '') +
+      '</span>' +
+    '</div>' +
+    '<div class="pf-bloco-flores">' + linhas + '</div>' +
+    '<div class="pf-bloco-add">' +
+      '<div class="pf-add-linha">' +
+        '<input class="pf-in pf-add-nome" placeholder="+ nova flor" data-amb="' + _esc(amb) + '">' +
+        '<button class="pf-add-btn" data-amb="' + _esc(amb) + '">+</button>' +
+      '</div>' +
+      '<span class="pf-colar-tgl" data-amb="' + _esc(amb) + '">📋 colar várias flores</span>' +
+      '<div class="pf-colar-box" style="display:none">' +
+        '<textarea class="pf-colar-txt" placeholder="Uma flor por linha"></textarea>' +
+        '<button class="pf-colar-btn" data-amb="' + _esc(amb) + '">Adicionar todas a este ambiente</button>' +
+      '</div>' +
+    '</div>' +
+    '<div class="pf-bloco-rodape">Hastes: ' + _qtdAmbiente(amb) + '</div>' +
+  '</div>';
+}
+
+function _blocoDistribuirHTML() {
+  const flores = _floresSemAmbiente();
+  const ambs = _ambientesAtivos();
+  const optsAmb = '<option value="">mover para…</option>' +
+    ambs.map(a => '<option value="' + _esc(a) + '">' + _esc(a) + '</option>').join('');
+  const linhas = flores.map(o => {
+    const l = o.l, idx = o.i;
+    return '<div class="pf-dist-row">' +
+        '<input class="pf-in pf-fl-nome" value="' + _esc(l.flor || '') + '" placeholder="Flor" data-idx="' + idx + '">' +
+        '<button class="rm-btn pf-dist-del" title="Remover esta flor do pedido" data-idx="' + idx + '">×</button>' +
+        '<div class="pf-dist-ctrls">' +
+          '<select class="pf-in pf-fl-forn" data-idx="' + idx + '">' + _fornOpcoes(l.fornecedor) + '</select>' +
+          '<select class="pf-in pf-dist-mover" data-idx="' + idx + '">' + optsAmb + '</select>' +
+        '</div>' +
+      '</div>';
+  }).join('');
+  return '<div class="pf-bloco pf-bloco-distribuir">' +
+    '<div class="pf-bloco-head"><span class="pf-bloco-tit">A distribuir</span></div>' +
+    '<div class="pf-bloco-dica">Flores sem ambiente. Escolha o fornecedor e use "mover para…" para colocá-las num ambiente.</div>' +
+    '<div class="pf-bloco-flores">' + linhas + '</div>' +
+  '</div>';
+}
+
+function renderPfMetrics() {
+  const m = document.getElementById('pf-metrics');
+  if (m) m.innerHTML = metricHTML('Total do pedido', fmt(calcTotalFlores()), 'bad');
+}
+
+/* Barra de fornecedores em uso (mesmo com valor zero) + abrir fornecedor */
+function renderFornbar() {
+  const bar = document.getElementById('pf-fornbar');
+  if (!bar) return;
+  const grupos = {};  // nome -> {qtdFlores, valor}
+  (pedidoFlores.linhas || []).forEach(l => {
+    const g = _grupoForn(l);
+    if (!grupos[g]) grupos[g] = { n: 0, valor: 0 };
+    grupos[g].n += 1;
+    grupos[g].valor += _rowTotalFlor(l);
   });
-  cont.querySelectorAll('.pf-amb-link').forEach(el => { el.onclick = () => abrirVistaAmbiente(el.dataset.ambView); });
+  const nomes = Object.keys(grupos).sort((a, b) => {
+    if (a === PF_SEM_FORN) return 1;       // "(sem fornecedor)" por último
+    if (b === PF_SEM_FORN) return -1;
+    return a.localeCompare(b);
+  });
+
+  let chips = nomes.map(g => {
+    const info = grupos[g];
+    const val = info.valor > 0 ? ' · ' + fmt(info.valor) : '';
+    const cls = g === PF_SEM_FORN ? ' pf-chip-semforn' : '';
+    return '<span class="pf-chip pf-chip-click' + cls + '" data-forn="' + _esc(g) + '" title="Abrir e montar o pedido deste fornecedor">' +
+      '<strong>' + _esc(g) + '</strong> <span class="pf-chip-n">(' + info.n + ')</span>' + val + '</span>';
+  }).join('');
+
+  // select para abrir um fornecedor mesmo sem flores ainda
+  let sel = '<select class="pf-in pf-abrir-forn"><option value="">➕ abrir fornecedor…</option>' +
+    fornecedoresFlores.map(f => '<option value="' + _esc(f.nome) + '">' + _esc(f.nome) + '</option>').join('') +
+    '</select>';
+
+  bar.innerHTML =
+    '<span class="pf-fornbar-lbl">Fornecedores:</span>' +
+    (chips || '<span class="pf-chip pf-chip-vazio">nenhum ainda</span>') +
+    sel;
+
+  bar.querySelectorAll('.pf-chip-click').forEach(el => { el.onclick = () => abrirFornHub(el.dataset.forn); });
+  const abrir = bar.querySelector('.pf-abrir-forn');
+  if (abrir) abrir.onchange = () => { const v = abrir.value; abrir.value = ''; if (v) abrirFornHub(v); };
 }
 
-/* Ao sair do campo da flor, garante a primeira letra maiúscula */
-function _onFlorBlur(e) {
-  const el = e.target;
-  const idx = parseInt(el.dataset.idx, 10);
-  const l = pedidoFlores.linhas[idx];
-  if (!l) return;
-  const cap = _capPrimeira(el.value);
-  if (cap !== el.value) { el.value = cap; l.flor = cap; _salvarPedidoFloresDebounce(); }
+/* ── BINDINGS DOS BLOCOS (sem re-render a cada tecla) ───────── */
+function _bindBlocos(cont) {
+  cont.querySelectorAll('.pf-fl-nome').forEach(el => {
+    el.addEventListener('input', _onFlorNome);
+    el.addEventListener('blur', _onFlorNomeBlur);
+  });
+  cont.querySelectorAll('.pf-fl-qtd').forEach(el => el.addEventListener('input', _onFlorQtd));
+  cont.querySelectorAll('.pf-fl-forn').forEach(el => el.addEventListener('change', _onFlorForn));
+  cont.querySelectorAll('.pf-fl-del').forEach(el => { el.onclick = () => removerFlorAmbiente(+el.dataset.idx, el.dataset.amb); });
+  cont.querySelectorAll('.pf-add-btn').forEach(el => {
+    el.onclick = () => {
+      const inp = el.parentElement.querySelector('.pf-add-nome');
+      addFlorAmbiente(el.dataset.amb, inp ? inp.value : '');
+    };
+  });
+  cont.querySelectorAll('.pf-add-nome').forEach(el => {
+    el.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); addFlorAmbiente(el.dataset.amb, el.value); } });
+  });
+  cont.querySelectorAll('.pf-colar-tgl').forEach(el => {
+    el.onclick = () => { const box = el.parentElement.querySelector('.pf-colar-box'); if (box) box.style.display = box.style.display === 'none' ? 'block' : 'none'; };
+  });
+  cont.querySelectorAll('.pf-colar-btn').forEach(el => {
+    el.onclick = () => { const ta = el.parentElement.querySelector('.pf-colar-txt'); colarFloresAmbiente(el.dataset.amb, ta ? ta.value : ''); };
+  });
+  cont.querySelectorAll('.pf-amb-view').forEach(el => { el.onclick = () => abrirVistaAmbiente(el.dataset.amb); });
+  cont.querySelectorAll('.pf-amb-del').forEach(el => { el.onclick = () => removerAmbienteExtra(el.dataset.amb); });
+  cont.querySelectorAll('.pf-dist-del').forEach(el => { el.onclick = () => removerFlorLinha(+el.dataset.idx); });
+  cont.querySelectorAll('.pf-dist-mover').forEach(el => {
+    el.onchange = () => { if (el.value) moverFlorParaAmbiente(+el.dataset.idx, el.value); };
+  });
 }
 
-function _onPfInput(e) {
-  const el = e.target;
-  const idx = parseInt(el.dataset.idx, 10);
-  const l = pedidoFlores.linhas[idx];
+function _onFlorNome(e) {
+  const l = pedidoFlores.linhas[+e.target.dataset.idx];
   if (!l) return;
-  if (el.dataset.amb != null) {
-    const amb = _ambientesRender[parseInt(el.dataset.amb, 10)];
-    if (!l.qtds) l.qtds = {};
-    const v = parseFloat(el.value);
-    if (el.value === '' || isNaN(v)) delete l.qtds[amb]; else l.qtds[amb] = v;
-    _atualizarLinhaFlor(idx);
-  } else if (el.dataset.k === 'preco') {
-    l.preco = parseFloat(el.value) || 0;
-    _atualizarLinhaFlor(idx);
-  } else if (el.dataset.k === 'flor') {
-    l.flor = el.value;
-  } else if (el.dataset.k === 'fornecedor') {
-    l.fornecedor = el.value;
-    renderPfMetrics();
-  }
+  l.flor = e.target.value;
   _salvarPedidoFloresDebounce();
 }
-
-function _atualizarLinhaFlor(idx) {
+function _onFlorNomeBlur(e) {
+  const idx = +e.target.dataset.idx;
+  const l = pedidoFlores.linhas[idx];
+  if (!l) return;
+  const cap = _capPrimeira(e.target.value);
+  l.flor = cap;
+  // a mesma flor aparece em vários blocos (um por ambiente) → sincroniza os campos
   const cont = document.getElementById('pag-flores-conteudo');
-  const tr = cont ? cont.querySelectorAll('.pf-tabela tbody tr')[idx] : null;
-  if (tr) {
-    const l = pedidoFlores.linhas[idx];
-    const qEl = tr.querySelector('.pf-qtd-total');
-    const tEl = tr.querySelector('.pf-total-cell');
-    if (qEl) qEl.textContent = _qtdTotalFlor(l);
-    if (tEl) tEl.textContent = fmt(_rowTotalFlor(l));
-  }
-  renderPfMetrics();
+  if (cont) cont.querySelectorAll('.pf-fl-nome[data-idx="' + idx + '"]').forEach(inp => { if (inp !== e.target || inp.value !== cap) inp.value = cap; });
+  _salvarPedidoFloresDebounce();
+}
+function _onFlorQtd(e) {
+  const l = pedidoFlores.linhas[+e.target.dataset.idx];
+  if (!l) return;
+  const amb = e.target.dataset.amb;
+  if (!l.qtds) l.qtds = {};
+  const v = e.target.value;
+  if (v === '') l.qtds[amb] = '';
+  else { const n = parseFloat(v); l.qtds[amb] = isNaN(n) ? '' : n; }
+  _pfLiveTotais();
+  _salvarPedidoFloresDebounce();
+}
+function _onFlorForn(e) {
+  const idx = +e.target.dataset.idx;
+  const l = pedidoFlores.linhas[idx];
+  if (!l) return;
+  l.fornecedor = e.target.value;
+  // sincroniza o fornecedor nos outros blocos da mesma flor + atualiza as etiquetas
+  const cont = document.getElementById('pag-flores-conteudo');
+  if (cont) cont.querySelectorAll('.pf-fl-forn[data-idx="' + idx + '"]').forEach(s => { if (s !== e.target) s.value = e.target.value; });
+  renderFornbar();
+  salvarPedidoFlores();
 }
 
-/* ── LINHAS / AMBIENTES ─────────────────────────────────────── */
-function addLinhaFlor() {
-  pedidoFlores.linhas.push({ flor: '', fornecedor: '', qtds: {}, preco: 0 });
+/* Atualiza só os totais (sem tocar nos campos que estão sendo digitados) */
+function _pfLiveTotais() {
+  renderPfMetrics();
+  renderFornbar();
+  const cont = document.getElementById('pag-flores-conteudo');
+  if (!cont) return;
+  cont.querySelectorAll('.pf-bloco[data-amb]').forEach(b => {
+    const rod = b.querySelector('.pf-bloco-rodape');
+    if (rod) rod.textContent = 'Hastes: ' + _qtdAmbiente(b.dataset.amb);
+  });
+}
+
+/* ── ADICIONAR / MOVER / REMOVER FLORES ─────────────────────── */
+/* Acha a flor pelo nome (ignorando maiúsculas); junta as repetidas numa linha só */
+function _acharFlorPorNome(nome) {
+  const alvo = nome.trim().toLowerCase();
+  return (pedidoFlores.linhas || []).find(l => (l.flor || '').trim().toLowerCase() === alvo) || null;
+}
+
+function addFlorAmbiente(amb, nome) {
+  nome = _capPrimeira(nome);
+  if (!nome) return;
+  let l = _acharFlorPorNome(nome);
+  if (l) { if (!l.qtds) l.qtds = {}; if (!(amb in l.qtds)) l.qtds[amb] = ''; }
+  else pedidoFlores.linhas.push({ flor: nome, fornecedor: '', qtds: { [amb]: '' }, preco: 0 });
   salvarPedidoFlores();
   renderPedidoFlores();
 }
-function removerLinhaFlor(idx) {
+
+function colarFloresAmbiente(amb, texto) {
+  const nomes = (texto || '').split('\n').map(s => s.trim()).filter(Boolean);
+  if (!nomes.length) { toast('Escreva ao menos uma flor (uma por linha).', 'erro'); return; }
+  nomes.forEach(n => {
+    const nome = _capPrimeira(n);
+    let l = _acharFlorPorNome(nome);
+    if (l) { if (!l.qtds) l.qtds = {}; if (!(amb in l.qtds)) l.qtds[amb] = ''; }
+    else pedidoFlores.linhas.push({ flor: nome, fornecedor: '', qtds: { [amb]: '' }, preco: 0 });
+  });
+  salvarPedidoFlores();
+  renderPedidoFlores();
+  toast(nomes.length === 1 ? '1 flor adicionada ✓' : nomes.length + ' flores adicionadas ✓');
+}
+
+/* Tira a flor de UM ambiente; se ela não sobrar em nenhum, sai do pedido */
+function removerFlorAmbiente(idx, amb) {
+  const l = pedidoFlores.linhas[idx];
+  if (!l) return;
+  if (l.qtds) delete l.qtds[amb];
+  if (!l.qtds || Object.keys(l.qtds).length === 0) pedidoFlores.linhas.splice(idx, 1);
+  salvarPedidoFlores();
+  renderPedidoFlores();
+}
+
+/* Remove a flor inteira do pedido (usado no "A distribuir" e no hub) */
+function removerFlorLinha(idx) {
   pedidoFlores.linhas.splice(idx, 1);
   salvarPedidoFlores();
   renderPedidoFlores();
 }
 
-/* Importar várias flores de uma vez: cada linha do bloco à esquerda vira uma flor */
-function importarFloresLista() {
-  const ta = document.getElementById('pf-importar-txt');
-  if (!ta) return;
-  const nomes = (ta.value || '').split('\n').map(s => s.trim()).filter(Boolean);
-  if (!nomes.length) { toast('Escreva ao menos uma flor (uma por linha).', 'erro'); return; }
-  nomes.forEach(n => pedidoFlores.linhas.push({ flor: _capPrimeira(n), fornecedor: '', qtds: {}, preco: 0 }));
-  ta.value = '';
+function moverFlorParaAmbiente(idx, amb) {
+  const l = pedidoFlores.linhas[idx];
+  if (!l) return;
+  if (!l.qtds) l.qtds = {};
+  if (!(amb in l.qtds)) l.qtds[amb] = '';
   salvarPedidoFlores();
   renderPedidoFlores();
-  toast(nomes.length === 1 ? '1 flor adicionada ✓' : nomes.length + ' flores adicionadas ✓');
 }
+
+/* ── AMBIENTES EXTRAS ───────────────────────────────────────── */
 function addAmbienteExtra() {
-  const nome = _capPrimeira(prompt('Nome do novo ambiente (coluna):') || '');
+  const nome = _capPrimeira(prompt('Nome do novo ambiente:') || '');
   if (!nome) return;
   if (_ambientesAtivos().indexOf(nome) >= 0) { toast('Esse ambiente já existe.', 'erro'); return; }
   pedidoFlores.ambientes_extra.push(nome);
   salvarPedidoFlores();
   renderPedidoFlores();
 }
-function removerAmbienteExtra(i) {
-  const amb = _ambientesRender[i];
+function removerAmbienteExtra(amb) {
   if (!amb) return;
-  const temQtd = (pedidoFlores.linhas || []).some(l => l.qtds && (parseFloat(l.qtds[amb]) || 0) > 0);
-  if (temQtd && !confirm('O ambiente "' + amb + '" tem flores lançadas. Remover mesmo assim (apaga as quantidades dele)?')) return;
+  const tem = _floresDoAmbiente(amb).length;
+  if (tem && !confirm('O ambiente "' + amb + '" tem flores lançadas. Remover mesmo assim? As flores que ficarem sem ambiente vão para "A distribuir".')) return;
   pedidoFlores.ambientes_extra = (pedidoFlores.ambientes_extra || []).filter(a => a !== amb);
   (pedidoFlores.linhas || []).forEach(l => { if (l.qtds) delete l.qtds[amb]; });
   salvarPedidoFlores();
@@ -323,12 +488,126 @@ async function removerFornFlor(id) {
 }
 
 /* ============================================================
-   VISÕES: pedido por fornecedor  e  flores por ambiente
-   Abrem um popup com a lista pronta para copiar (WhatsApp),
-   salvar como imagem (PNG) ou PDF.
+   HUB DO FORNECEDOR: abrir um fornecedor, ver/editar as flores
+   dele, adicionar ou atribuir em lote, e enviar o pedido.
    ============================================================ */
-let _pfVistaTexto = '';      // texto em lista, pronto pra colar no WhatsApp
-let _pfVistaArq   = 'lista'; // nome base do arquivo ao exportar
+let _pfFeForn = '';
+
+function abrirFornHub(nome) {
+  _pfFeForn = nome || '';
+  pfFeRender();
+  const p = document.getElementById('pf-forn-edit-pop');
+  if (p) p.style.display = 'flex';
+}
+function pfFeFechar() {
+  const p = document.getElementById('pf-forn-edit-pop');
+  if (p) p.style.display = 'none';
+  renderPedidoFlores();
+}
+
+function _pfFeLinhas() {
+  return (pedidoFlores.linhas || [])
+    .map((l, i) => ({ l, i }))
+    .filter(o => _grupoForn(o.l) === _pfFeForn);
+}
+
+function pfFeRender() {
+  const ehSemForn = _pfFeForn === PF_SEM_FORN;
+  const tit = document.getElementById('pf-fe-titulo');
+  const sub = document.getElementById('pf-fe-sub');
+  const lista = document.getElementById('pf-fe-lista');
+  const boxAdd = document.getElementById('pf-fe-add');
+  const boxAtrib = document.getElementById('pf-fe-atribuir');
+  if (tit) tit.textContent = _pfFeForn;
+
+  const linhas = _pfFeLinhas();
+  if (sub) sub.textContent = linhas.length + (linhas.length === 1 ? ' flor neste fornecedor' : ' flores neste fornecedor');
+
+  if (lista) {
+    lista.innerHTML = linhas.map(o => {
+      const q = _qtdTotalFlor(o.l);
+      const ambs = Object.keys(o.l.qtds || {});
+      const ondeTxt = ambs.length ? ambs.join(', ') : 'a distribuir';
+      return '<div class="ff-row pf-fe-row">' +
+        '<span class="pf-fe-nome">' + _esc(o.l.flor || '(sem nome)') + '</span>' +
+        '<span class="pf-fe-onde">' + _esc(ondeTxt) + '</span>' +
+        '<span class="pf-fe-q">' + (q || '—') + '</span>' +
+        '<button class="rm-btn" title="Remover esta flor do pedido" onclick="pfFeRemover(' + o.i + ')">×</button>' +
+      '</div>';
+    }).join('') || '<div class="pf-chip pf-chip-vazio">Nenhuma flor ainda. Adicione abaixo.</div>';
+  }
+
+  // Fornecedor real → adicionar em lote. "(sem fornecedor)" → atribuir todas a alguém.
+  if (boxAdd) boxAdd.style.display = ehSemForn ? 'none' : 'block';
+  if (boxAtrib) boxAtrib.style.display = ehSemForn ? 'block' : 'none';
+
+  if (!ehSemForn) {
+    const selAmb = document.getElementById('pf-fe-amb');
+    if (selAmb) {
+      selAmb.innerHTML = '<option value="">(sem ambiente — vai para "A distribuir")</option>' +
+        _ambientesAtivos().map(a => '<option value="' + _esc(a) + '">' + _esc(a) + '</option>').join('');
+    }
+    const ta = document.getElementById('pf-fe-txt');
+    if (ta) ta.value = '';
+  } else {
+    const selAtr = document.getElementById('pf-fe-atrib');
+    if (selAtr) {
+      selAtr.innerHTML = '<option value="">escolha um fornecedor…</option>' +
+        fornecedoresFlores.map(f => '<option value="' + _esc(f.nome) + '">' + _esc(f.nome) + '</option>').join('');
+    }
+  }
+}
+
+function pfFeAddLote() {
+  if (_pfFeForn === PF_SEM_FORN) return;
+  const ta = document.getElementById('pf-fe-txt');
+  const selAmb = document.getElementById('pf-fe-amb');
+  const amb = selAmb ? selAmb.value : '';
+  const nomes = (ta ? ta.value : '').split('\n').map(s => s.trim()).filter(Boolean);
+  if (!nomes.length) { toast('Escreva ao menos uma flor (uma por linha).', 'erro'); return; }
+  nomes.forEach(n => {
+    const nome = _capPrimeira(n);
+    let l = _acharFlorPorNome(nome);
+    if (!l) { l = { flor: nome, fornecedor: _pfFeForn, qtds: {}, preco: 0 }; pedidoFlores.linhas.push(l); }
+    else l.fornecedor = _pfFeForn;
+    if (!l.qtds) l.qtds = {};
+    if (amb && !(amb in l.qtds)) l.qtds[amb] = '';
+  });
+  salvarPedidoFlores();
+  pfFeRender();
+  toast(nomes.length + (nomes.length === 1 ? ' flor adicionada ✓' : ' flores adicionadas ✓'));
+}
+
+function pfFeAtribuirTodas() {
+  const sel = document.getElementById('pf-fe-atrib');
+  const novo = sel ? sel.value : '';
+  if (!novo) { toast('Escolha um fornecedor.', 'erro'); return; }
+  _pfFeLinhas().forEach(o => { o.l.fornecedor = novo; });
+  salvarPedidoFlores();
+  _pfFeForn = novo;       // agora acompanhamos o fornecedor escolhido
+  pfFeRender();
+  toast('Flores atribuídas a ' + novo + ' ✓');
+}
+
+function pfFeRemover(idx) {
+  const l = pedidoFlores.linhas[idx];
+  if (!l) return;
+  if (!confirm('Remover "' + (l.flor || 'esta flor') + '" do pedido?')) return;
+  pedidoFlores.linhas.splice(idx, 1);
+  salvarPedidoFlores();
+  pfFeRender();
+}
+
+function pfFeCopiar() { if (_pfPrepararFornecedor(_pfFeForn)) copiarVistaTexto(); }
+function pfFeImagem() { if (_pfPrepararFornecedor(_pfFeForn)) exportarVistaImagem(); }
+function pfFePDF()    { if (_pfPrepararFornecedor(_pfFeForn)) exportarVistaPDF(); }
+
+/* ============================================================
+   VISÕES PARA ENVIAR: por fornecedor e por ambiente
+   (texto para WhatsApp + imagem PNG + PDF)
+   ============================================================ */
+let _pfVistaTexto = '';
+let _pfVistaArq   = 'lista';
 
 function _pfCab() {
   const d = eventoAtual || {};
@@ -336,12 +615,10 @@ function _pfCab() {
   const data = d.data_evento ? (typeof fmtData === 'function' ? fmtData(d.data_evento) : d.data_evento) : '';
   return { nome, data };
 }
-
 function _pfSlug(s) {
   return ('' + (s == null ? '' : s)).normalize('NFD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-zA-Z0-9]+/g, '-').replace(/^-+|-+$/g, '').toLowerCase() || 'lista';
 }
-
 function _pfCardCabecalho(rotulo, titulo, cab) {
   return '<div style="border-bottom:2px solid #3d5a47;padding-bottom:14px;margin-bottom:18px">' +
     '<div style="font-size:11px;text-transform:uppercase;letter-spacing:.08em;color:#6b8f72;font-weight:600">' + _esc(rotulo) + '</div>' +
@@ -359,67 +636,65 @@ function _pfThDir(txt, w) {
   return '<th style="text-align:right;padding:6px 0;border-bottom:2px solid #3d5a47;font-size:11px;text-transform:uppercase;letter-spacing:.05em;color:#6b6b6b' + (w ? ';width:' + w : '') + '">' + _esc(txt) + '</th>';
 }
 
-function abrirVistaFornecedor(nome) {
+/* Prepara o cartão de exportação + texto do pedido de um fornecedor.
+   Retorna false (com aviso) se não houver nada. NÃO abre popup visível. */
+function _pfPrepararFornecedor(nome) {
   const linhas = (pedidoFlores.linhas || [])
-    .filter(l => (((l.fornecedor || '').trim()) || '(sem fornecedor)') === nome && _qtdTotalFlor(l) > 0)
-    .map(l => ({ flor: (l.flor || '').trim() || '(sem nome)', qtd: _qtdTotalFlor(l), total: _rowTotalFlor(l) }));
-  if (!linhas.length) { toast('Nenhuma flor com quantidade para "' + nome + '".', 'erro'); return; }
+    .filter(l => _grupoForn(l) === nome)
+    .map(l => ({ flor: (l.flor || '').trim() || '(sem nome)', qtd: _qtdTotalFlor(l) }));
+  if (!linhas.length) { toast('Nenhuma flor para "' + nome + '".', 'erro'); return false; }
 
   const cab = _pfCab();
-  const totalValor = linhas.reduce((s, x) => s + x.total, 0);
-
   let txt = 'Pedido de flores — ' + nome + '\n' + cab.nome + (cab.data ? ' · ' + cab.data : '') + '\n\n';
-  linhas.forEach(x => { txt += '• ' + x.flor + ': ' + x.qtd + '\n'; });
+  linhas.forEach(x => { txt += '• ' + x.flor + (x.qtd ? ': ' + x.qtd : '') + '\n'; });
   _pfVistaTexto = txt.trim();
   _pfVistaArq = 'pedido-' + _pfSlug(nome);
 
   const rows = linhas.map(x =>
     '<tr><td style="padding:9px 0;border-bottom:1px solid #eee">' + _esc(x.flor) + '</td>' +
-    '<td style="padding:9px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600">' + x.qtd + '</td></tr>').join('');
-
+    '<td style="padding:9px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600">' + (x.qtd || '—') + '</td></tr>').join('');
   const body = _pfCardCabecalho('Pedido de flores', nome, cab) +
     '<table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr>' +
       _pfThEsq('Flor') + _pfThDir('Qtd', '70px') +
-    '</tr></thead><tbody>' + rows + '</tbody></table>' +
-    (totalValor > 0 ? '<div style="margin-top:14px;text-align:right;font-size:12px;color:#999">Valor estimado: ' + fmt(totalValor) + '</div>' : '') +
-    _pfCardRodape();
-  _mostrarVista(body);
+    '</tr></thead><tbody>' + rows + '</tbody></table>' + _pfCardRodape();
+
+  const card = document.getElementById('pf-export-card');
+  if (card) card.innerHTML = body;
+  return true;
 }
 
+/* Vista de um ambiente: mostra na tela (popup) e prepara exportação */
 function abrirVistaAmbiente(nome) {
-  const linhas = (pedidoFlores.linhas || [])
-    .filter(l => l.qtds && (parseFloat(l.qtds[nome]) || 0) > 0)
-    .map(l => ({ flor: (l.flor || '').trim() || '(sem nome)', forn: (l.fornecedor || '').trim() || '—', qtd: parseFloat(l.qtds[nome]) || 0 }));
-  if (!linhas.length) { toast('Nenhuma flor lançada em "' + nome + '".', 'erro'); return; }
+  const linhas = _floresDoAmbiente(nome)
+    .map(o => ({ flor: (o.l.flor || '').trim() || '(sem nome)', forn: (o.l.fornecedor || '').trim() || '—', qtd: parseFloat((o.l.qtds || {})[nome]) || 0 }));
+  if (!linhas.length) { toast('Nenhuma flor em "' + nome + '".', 'erro'); return; }
 
   const cab = _pfCab();
   const totalQtd = linhas.reduce((s, x) => s + x.qtd, 0);
-
   let txt = nome + ' — ' + cab.nome + (cab.data ? ' · ' + cab.data : '') + '\n\n';
-  linhas.forEach(x => { txt += '• ' + x.flor + ': ' + x.qtd + (x.forn !== '—' ? ' (' + x.forn + ')' : '') + '\n'; });
+  linhas.forEach(x => { txt += '• ' + x.flor + (x.qtd ? ': ' + x.qtd : '') + (x.forn !== '—' ? ' (' + x.forn + ')' : '') + '\n'; });
   _pfVistaTexto = txt.trim();
   _pfVistaArq = 'ambiente-' + _pfSlug(nome);
 
   const rows = linhas.map(x =>
     '<tr><td style="padding:9px 0;border-bottom:1px solid #eee">' + _esc(x.flor) + '</td>' +
     '<td style="padding:9px 0;border-bottom:1px solid #eee;color:#888;font-size:13px">' + _esc(x.forn) + '</td>' +
-    '<td style="padding:9px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600">' + x.qtd + '</td></tr>').join('');
-
+    '<td style="padding:9px 0;border-bottom:1px solid #eee;text-align:right;font-weight:600">' + (x.qtd || '—') + '</td></tr>').join('');
   const body = _pfCardCabecalho('Flores por ambiente', nome, cab) +
     '<table style="width:100%;border-collapse:collapse;font-size:15px"><thead><tr>' +
       _pfThEsq('Flor') + _pfThEsq('Fornecedor') + _pfThDir('Qtd', '60px') +
     '</tr></thead><tbody>' + rows + '</tbody></table>' +
     '<div style="margin-top:14px;text-align:right;font-size:13px;color:#3d5a47;font-weight:600">Total de unidades: ' + totalQtd + '</div>' +
     _pfCardRodape();
-  _mostrarVista(body);
-}
 
-function _mostrarVista(bodyHTML) {
   const card = document.getElementById('pf-view-card');
-  if (card) card.innerHTML = bodyHTML;
+  if (card) card.innerHTML = body;
+  const exp = document.getElementById('pf-export-card');
+  if (exp) exp.innerHTML = body;
   const pop = document.getElementById('pf-view-pop');
   if (pop) pop.style.display = 'flex';
 }
+
 function fecharVistaFlores() {
   const pop = document.getElementById('pf-view-pop');
   if (pop) pop.style.display = 'none';
@@ -442,8 +717,8 @@ async function copiarVistaTexto() {
 }
 
 async function _vistaCanvas() {
-  const card = document.getElementById('pf-view-card');
-  if (!card || typeof html2canvas === 'undefined') return null;
+  const card = document.getElementById('pf-export-card');
+  if (!card || !card.innerHTML || typeof html2canvas === 'undefined') return null;
   return await html2canvas(card, { scale: 2, backgroundColor: '#ffffff' });
 }
 
